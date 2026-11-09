@@ -86,20 +86,30 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   depend on it, ADR-0018, ADR-0019) and over vector search (the largest router measured,
   boxel's `INDEX.md`, is 27 KB across 320 documents and fits in context whole, while top-k
   retrieval misses silently and ranks a superseded decision as readily as its successor).
-  **Incident, verified:** `boxel:ADR-0224` (2026-08-05) made render distance a live setting
-  and names `Sky.ts`; boxel commit `2d2fbbc` (2026-08-14) wrote into `src/sky/Sky.ts` that
-  "the view distance and the dimension are fixed for the page's life", and `aa106c0`
-  (2026-09-09) found it by accident, 26 days on, with the slider inert in two dimensions. The
+  **Incident, verified (corrected 2026-11-09):** boxel `75d7ca9` (2026-08-02) wrote into
+  `src/sky/Sky.ts` that "the view distance and the dimension are fixed for the page's life",
+  true that day. `boxel:ADR-0224` (2026-08-05) made render distance a live setting, which
+  falsified it. `2d2fbbc` (2026-08-14) rewrote that very sentence and extended the
+  computed-once haze it justifies to a new dimension, and `aa106c0` (2026-09-09) found it by
+  accident, 26 days on, with the slider inert in two dimensions. This entry first said
+  `2d2fbbc` wrote the premise; `git log -S` shows it only kept it, which is the case that
+  matters: a survey rejecting "code predated the decision" would have rejected this one, and
+  the failure is an edit made inside a premise the decision had already broken. The
   operator reports further cases in adversary's memory management, caught when the model
   re-read the ADR mid-session; they never reached git and a keyword search of the transcripts
   could not recover them. A survey of 1,174 commits (adversary and boxel) produced 16
   candidates, of which 13 were rejected: the code predated the decision, was written the same
   day, or the decision itself was incomplete. That last class, a wrong or partial ADR, is real
-  and is not something injection touches. **The design question the incident sets:** the
-  contradiction landed in a *consumer* of the decision, written while building an unrelated
-  feature, not in the code implementing it. Globs covering only implementing files would have
-  missed it; it would have been caught only because the ADR happened to name the file. The
-  ADR must say how scope is derived. Steps, in order: (1) measured 2026-11-09, result below.
+  and is not something injection touches. **The design question the incident sets:** the edit
+  landed in a *consumer* of the decision, made while building an unrelated feature, so the
+  ADR must say how scope is derived. This entry first said globs over implementing files would
+  have missed it and only the ADR naming `Sky.ts` would have caught it; both are wrong. The
+  ADR names `Sky.ts` only about shadows, and the commit that added it touched `Sky.ts`.
+  Measured at `2d2fbbc^` (195 source files), whether each derivation governs `Sky.ts`, and
+  how many files it governs: paths the ADR names, no, 3; files the deciding commit touched,
+  yes, 15; named paths plus their one-hop importers, yes, 14; files mentioning the decision's
+  identifier (`renderDistance`), yes, 6. One incident cannot rank the three that pass.
+  Steps, in order: (1) measured 2026-11-09, result below.
   (2) Write the ADR before any code: the field, why `governs` is mutable like `status` when
   bodies are not (paths move; a separate mapping file would be a second tracker,
   ADR-0002, ADR-0010), the reverse index as a Generated doc, a rule failing on a glob that
