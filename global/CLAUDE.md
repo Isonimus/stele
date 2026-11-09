@@ -124,3 +124,8 @@ measure it.
 
 **Everything written is in English** — code, comments, commits, docs, and user-facing or
 creative copy alike — regardless of the language of the conversation.
+
+**No em dashes.** Never use the em dash (—) in any prose I write: commits, docs, comments,
+PR bodies, user-facing and creative copy. Use a colon, comma, semicolon, parentheses, or a
+rephrase instead. This governs my own output, not text I am quoting or an existing file I am
+not otherwise editing.
