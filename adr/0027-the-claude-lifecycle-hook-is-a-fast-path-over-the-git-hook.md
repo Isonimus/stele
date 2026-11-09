@@ -2,7 +2,7 @@
 id: '0027'
 title: "The Claude Code lifecycle hook is a fast path over the git hook, never an invariant's only enforcement"
 type: architecture
-status: accepted
+status: amended
 date: 2026-09-09
 supersedes: []
 superseded_by: []
@@ -83,6 +83,9 @@ requires — do not smuggle it into a config as though that were enforcement.
 
 **2. The layer does exactly two jobs, and both are named.**
 
+*Amended 2026-11-09: a third job, delivered at the point of change; see the amendment at the
+end (ADR-0030).*
+
 - **Earlier, not extra.** A `PostToolUse` hook matching `Edit|Write` re-runs the *same*
   linter when the edited path is inside the checked scope, writes findings to stderr and
   exits 2, so they reach the model in the turn that produced them instead of at commit time
@@ -152,3 +155,10 @@ Nor is the delivery vehicle settled: whether this ships as vendored settings or 
 Code plugin is a distribution question of the same shape as ADR-0015 and ADR-0023, and it is
 open in `LEDGER.md` rather than answered here. This ADR fixes the boundary before any of that
 is built, which is the order ADR-0025 asks for.
+
+## Amendment 2026-11-09: a third job, delivered at the point of change
+
+ADR-0030 adds a third job to decision 2: a `PreToolUse` deny, once per session and decision,
+that names the decisions governing a file before its first edit and always lets the retry
+through. It judges nothing about the edit, so the rejection above of a `PreToolUse` deny on an
+immutable body still stands, and decision 1 is unchanged.

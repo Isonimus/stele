@@ -110,11 +110,9 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   yes, 15; named paths plus their one-hop importers, yes, 14; files mentioning the decision's
   identifier (`renderDistance`), yes, 6. One incident cannot rank the three that pass.
   Steps, in order: (1) measured 2026-11-09, result below.
-  (2) Write the ADR before any code: the field, why `governs` is mutable like `status` when
-  bodies are not (paths move; a separate mapping file would be a second tracker,
-  ADR-0002, ADR-0010), the reverse index as a Generated doc, a rule failing on a glob that
-  matches no file, and an injection byte budget of ids and titles only (a boxel ADR averages
-  about 10 KB). (3) Build it as a slice. (4) Pilot it in boxel, replaying the
+  (2) written 2026-11-09 as ADR-0030, which departs from this plan twice and argues both: no
+  generated reverse index, and delivery once per session and decision rather than per path.
+  (3) Build it as a slice. (4) Pilot it in boxel, replaying the
   `boxel:ADR-0224` change with injection on as the Definition of Done. Backfill is
   incremental: new decisions plus the most cited old ones, with files governed by nothing
   reported, not failed (ADR-0027, ADR-0012).

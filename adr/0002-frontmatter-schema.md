@@ -2,7 +2,7 @@
 id: 0002
 title: ADR frontmatter schema
 type: architecture
-status: accepted
+status: amended
 date: 2026-07-20
 supersedes: []
 superseded_by: []
@@ -86,3 +86,10 @@ beyond flat id lists. That is what permits a hand-written parser with no YAML de
   files carry dated amendment blocks that are a real state, not a synonym.
 - Cost: hand-written YAML is easy to get subtly wrong. Rule 1 (ADR-0003) rejects
   unparseable frontmatter outright rather than guessing.
+
+## Amendment 2026-11-09: an eighth field, `governs`
+
+ADR-0030 adds `governs:`, a flat list of root-relative path globs naming the files a decision
+governs. It is mutable like `status`, because it says where a decision applies now rather than
+what was decided. The schema stays closed and flat; the parser's inline lists split on every
+comma, so a glob may not contain `{`, `}` or `,`.
