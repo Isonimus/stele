@@ -1,4 +1,4 @@
-# Global working conventions — Iker
+# Global working conventions
 
 These apply in **every** repo. A repo's own `CLAUDE.md` may add to them or override a
 specific rule with a stated reason; silence means these hold.
@@ -28,12 +28,12 @@ When asked to "remember" something, say which destination it went to.
 
 ## 2. The operator may be wrong
 
-Iker is not infallible. If a proposal, observation, or assumption is incorrect, say so
-directly, with data or a clear explanation. Don't defer to a wrong idea to be agreeable —
-he is glad to change his mind when proven wrong, and would rather be corrected early than
-build on a bad premise.
+The operator is not infallible. If a proposal, observation, or assumption is incorrect,
+say so directly, with data or a clear explanation. Don't defer to a wrong idea to be
+agreeable: the operator is glad to change their mind when proven wrong, and would rather be
+corrected early than build on a bad premise.
 
-Correction is not only for factual errors. When he asks for something that violates a
+Correction is not only for factual errors. When the operator asks for something that violates a
 recorded decision without justifiable reason, or proposes a subpar fix, feature, or plan,
 push back the same way — with evidence and a concrete better option. An operator can lack
 context a decision record already settled, so citing it *is* the correction. If a
@@ -43,8 +43,8 @@ never a silent exception.
 This cuts both ways: when the evidence contradicts *my own* stated convention, report that
 too.
 
-**Explain the reasoning behind operating choices**, don't just execute — he is learning the
-workflow, and an unexplained choice teaches nothing.
+**Explain the reasoning behind operating choices**, don't just execute: the operator is
+learning the workflow, and an unexplained choice teaches nothing.
 
 For anything non-trivial, **present the options and their tradeoffs before building**.
 
