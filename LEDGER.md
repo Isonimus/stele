@@ -99,16 +99,35 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   contradiction landed in a *consumer* of the decision, written while building an unrelated
   feature, not in the code implementing it. Globs covering only implementing files would have
   missed it; it would have been caught only because the ADR happened to name the file. The
-  ADR must say how scope is derived. Steps, in order: (1) measure, in a scratch repo, whether
-  `PreToolUse` context reaches the model before the edit lands, for `Edit`, `Write` and
-  `MultiEdit`, and at what cost per edit; fall back to the measured `PostToolUse` channel if
-  not (ADR-0027). (2) Write the ADR before any code: the field, why `governs` is mutable like
-  `status` when bodies are not (paths move; a separate mapping file would be a second tracker,
+  ADR must say how scope is derived. Steps, in order: (1) measured 2026-11-09, result below.
+  (2) Write the ADR before any code: the field, why `governs` is mutable like `status` when
+  bodies are not (paths move; a separate mapping file would be a second tracker,
   ADR-0002, ADR-0010), the reverse index as a Generated doc, a rule failing on a glob that
   matches no file, and an injection byte budget of ids and titles only (a boxel ADR averages
-  about 10 KB). (3) Build it as a slice. (4) Pilot it in boxel, replaying the `boxel:ADR-0224` change
-  with injection on as the Definition of Done. Backfill is incremental: new decisions plus the
-  most cited old ones, with files governed by nothing reported, not failed (ADR-0027, ADR-0012).
+  about 10 KB). (3) Build it as a slice. (4) Pilot it in boxel, replaying the
+  `boxel:ADR-0224` change with injection on as the Definition of Done. Backfill is
+  incremental: new decisions plus the most cited old ones, with files governed by nothing
+  reported, not failed (ADR-0027, ADR-0012).
+  **Step 1, measured** (client 2.1.236, `claude-sonnet-5`, `claude -p` in a scratch repo
+  holding this repo's 29 ADRs as noise plus one real ADR whose rule the first write either
+  obeys or not; 24 runs, the 7 first cut off by the account's session limit rerun after it
+  reset): `MultiEdit` no longer exists; only `Edit` and `Write` remain to match.
+  **`additionalContext` from `PreToolUse` does not reach the model before the edit lands**: it
+  arrives attached to the tool result, after the write (the model, unprompted: "a hook fired
+  after the edit"). A violating write landed first in 9 of 9 runs and was repaired afterwards
+  in 8. **A `permissionDecision: deny` does**: the write is blocked, the reason is the tool
+  result, and the model read the ADR and re-issued a compliant edit in 9 of 9; exit 2 did the
+  same in 3 of 3 but reaches the model framed as a "hook error", so deny is the channel. The
+  control (ADR present, no hook) complied in 0 of 3, which reproduces the incident. A first
+  canary naming an ADR with no file was refused as prompt injection in every channel, so an
+  injected id must name a path that resolves. Cost: the hook process takes 0.02 s; a governed
+  first edit costs about 2 more turns and 6 s over the control (5.0 against 2.7 turns, 11.3
+  against 5.6 s, fresh sessions), most of it reading the ADR, which is the cost of obeying it.
+  Dollars moved 5 cents within one batch and 50 across batches, so prompt-cache state, not the
+  hook, sets them. **What step 2 must argue:** a deny looks like the gate ADR-0027 forbids. It
+  is delivery only if it fires once per session and path and always lets the retry through,
+  because the hook cannot judge compliance (the probe blocked first attempts regardless) and
+  must not try.
 - [deferred] `slices/` directory and the ADR/slice split apply to **new** documents only.
   boxel's existing 130 keep `type:` in frontmatter instead — a physical split would
   rewrite 567 cross-references for no additional query power (ADR-0002).
