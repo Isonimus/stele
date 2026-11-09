@@ -76,6 +76,39 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   spend an hour proving what a plugin actually costs in adaptation, or write the ADR admitting
   the choice was made on reasoning alone and say so — never a silent exception (ADR-0027,
   ADR-0015, ADR-0023, ADR-0025).
+- [feature] Decisions that arrive at the point of change: a `governs:` frontmatter field of
+  path globs, a generated reverse index (path to the in-force decisions governing it), and a
+  lifecycle hook that injects their ids and titles when the agent is about to edit a governed
+  file. Today the linter guarantees the records are well formed, and nothing connects a
+  decision to the code it governs, so obeying one depends on having read it: enforcement by
+  memory, one level above where this repo already removed it (ADR-0003). Chosen 2026-11-09
+  over a database (git already is one, and the immutability check and the commit-based hook
+  depend on it, ADR-0018, ADR-0019) and over vector search (the largest router measured,
+  boxel's `INDEX.md`, is 27 KB across 320 documents and fits in context whole, while top-k
+  retrieval misses silently and ranks a superseded decision as readily as its successor).
+  **Incident, verified:** `boxel:ADR-0224` (2026-08-05) made render distance a live setting
+  and names `Sky.ts`; boxel commit `2d2fbbc` (2026-08-14) wrote into `src/sky/Sky.ts` that
+  "the view distance and the dimension are fixed for the page's life", and `aa106c0`
+  (2026-09-09) found it by accident, 26 days on, with the slider inert in two dimensions. The
+  operator reports further cases in adversary's memory management, caught when the model
+  re-read the ADR mid-session; they never reached git and a keyword search of the transcripts
+  could not recover them. A survey of 1,174 commits (adversary and boxel) produced 16
+  candidates, of which 13 were rejected: the code predated the decision, was written the same
+  day, or the decision itself was incomplete. That last class, a wrong or partial ADR, is real
+  and is not something injection touches. **The design question the incident sets:** the
+  contradiction landed in a *consumer* of the decision, written while building an unrelated
+  feature, not in the code implementing it. Globs covering only implementing files would have
+  missed it; it would have been caught only because the ADR happened to name the file. The
+  ADR must say how scope is derived. Steps, in order: (1) measure, in a scratch repo, whether
+  `PreToolUse` context reaches the model before the edit lands, for `Edit`, `Write` and
+  `MultiEdit`, and at what cost per edit; fall back to the measured `PostToolUse` channel if
+  not (ADR-0027). (2) Write the ADR before any code: the field, why `governs` is mutable like
+  `status` when bodies are not (paths move; a separate mapping file would be a second tracker,
+  ADR-0002, ADR-0010), the reverse index as a Generated doc, a rule failing on a glob that
+  matches no file, and an injection byte budget of ids and titles only (a boxel ADR averages
+  about 10 KB). (3) Build it as a slice. (4) Pilot it in boxel, replaying the `boxel:ADR-0224` change
+  with injection on as the Definition of Done. Backfill is incremental: new decisions plus the
+  most cited old ones, with files governed by nothing reported, not failed (ADR-0027, ADR-0012).
 - [deferred] `slices/` directory and the ADR/slice split apply to **new** documents only.
   boxel's existing 130 keep `type:` in frontmatter instead — a physical split would
   rewrite 567 cross-references for no additional query power (ADR-0002).
