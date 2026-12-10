@@ -13,6 +13,25 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
 
 ## Open
 
+- [feature] R11 only recognises `scripts/*-verify.(mjs|mts)` wired in `package.json`, so a
+  non-Node repo's verify scripts are never checked. Found installing into logos (Python,
+  2026-11-18): a `*-verify.py` there would rot unwired, the exact failure R11 exists to stop
+  (ADR-0004).
+
+- [decision] The generated decision index (`adr/INDEX.md`) conflicts structurally in
+  multi-developer repos: every branch adding a record writes the same count line and the same
+  table tail, the resolution is always mechanical (`npm run index`), and GitLab's merge does
+  not run custom drivers. bida-ia:ADR-0691 untracks it, builds it on demand locally and as a
+  CI artifact, and keeps `--check` for repos that still version it. bida-ia:!197 adds
+  post-commit, post-checkout, post-merge and post-rewrite hooks through `.pre-commit-config.yaml`
+  so the local index follows the checked-out corpus without manual `npm run index`;
+  `default_stages: [pre-commit]` keeps the existing hooks from firing on checkout, and a
+  failure in the post-operation hooks only reports. Decide whether to adopt this as the
+  method's default for team repos (untracked index plus rebuild hooks), leaving
+  tracked-with-check as the solo-dev default, or to untrack everywhere. The script and the
+  hook config already support both paths; `/init-method` would generate the config when the
+  repo opts for untracked mode.
+
 - [deferred] Rule 9 (bare `ADR NNNN` prose references) ships as a warning, not an error —
   567 legacy references exist in boxel. Revisit promoting it to an error once that corpus
   is migrated and the true failure rate is known (ADR-0003). The cross-repo obstacle is
@@ -244,6 +263,14 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
 - [audit] 36 boxel ADRs carry dated `## Amendment` blocks. The `amended` status covers
   them, but whether an amendment should instead be a superseding ADR is unresolved
   (ADR-0002).
+- [deferred] Rules 8 and 14 check that a cited `ADR-NNNN` resolves to a document that
+  exists, not that it is the decision the author meant, so renumbering an ADR leaves every
+  missed citation pointing, green, at whichever decision now owns the old id. Measured on a
+  real corpus (bida-ia !63): an MR's new bida-ia:ADR-0061 collided with `main`'s bida-ia:ADR-0061; R2 caught
+  the duplicate id on a trial merge, but once the MR's ADR was renumbered to 0066 with four
+  prose citations left at `bida-ia:ADR-0061`, lint, `--check` and the tests all passed while those
+  four citations silently meant the other decision. Decide whether the hook should flag
+  citations of an id whose document was renamed or re-identified in the same commit (ADR-0020).
 
 ## Resolved
 
