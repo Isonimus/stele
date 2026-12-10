@@ -9,6 +9,8 @@
 //   --quiet   only print problems
 //   node scripts/lint-docs.mjs --governing <path>  the in-force decisions governing <path>,
 //             a root-relative path under cwd (ADR-0030); prints, never fails on findings
+//   node scripts/lint-docs.mjs --ungoverned        the in-force decisions under cwd with no
+//             governs field, for /audit (ADR-0030); prints, never fails on findings
 //
 // Exit 1 if any error-severity rule fails. Warnings never fail the build.
 
@@ -277,6 +279,13 @@ function governsEntryProblem(entry) {
   return null;
 }
 
+/** A decision later work must still obey: in force, and a record rather than a slice. Named
+ *  once because the edit hook's query and `/audit`'s report must agree on it, or a record
+ *  could be reported ungoverned while never being delivered, or the reverse. */
+const isInForceDecision = (d) => d.ok && d.data.type !== 'slice' && IN_FORCE.includes(d.data.status);
+
+const asCitation = (root, doc) => ({ id: normId(doc.data.id), title: String(doc.data.title), path: relative(root, doc.path) });
+
 /**
  * The in-force decisions that carry `governs`, each with its usable globs.
  *
@@ -287,8 +296,7 @@ function governsEntryProblem(entry) {
  */
 export function inForceGovernance(docs) {
   return docs
-    .filter((d) => d.ok && d.data.type !== 'slice' && IN_FORCE.includes(d.data.status)
-      && Array.isArray(d.data.governs))
+    .filter((d) => isInForceDecision(d) && Array.isArray(d.data.governs))
     .map((d) => ({ doc: d, globs: d.data.governs.filter((g) => governsEntryProblem(g) === null) }))
     .filter(({ globs }) => globs.length > 0);
 }
@@ -310,7 +318,21 @@ export function inForceGovernance(docs) {
 export function governingDecisions(root, rootRelative) {
   return inForceGovernance(loadDocs(root))
     .filter(({ globs }) => globs.some((glob) => posix.matchesGlob(rootRelative, glob)))
-    .map(({ doc }) => ({ id: normId(doc.data.id), title: String(doc.data.title), path: relative(root, doc.path) }));
+    .map(({ doc }) => asCitation(root, doc));
+}
+
+/**
+ * The in-force decisions with no `governs` field, as `{ id, title, path }`: what `/audit`
+ * reports and never fails (ADR-0030 decision 1).
+ *
+ * Only an absent field counts. `governs: []` is the author stating the decision governs no
+ * file, as a process decision does, so reporting it would turn a considered answer into
+ * noise that hides the records nobody has scoped yet.
+ */
+export function ungovernedDecisions(root) {
+  return loadDocs(root)
+    .filter((d) => isInForceDecision(d) && d.data.governs === undefined)
+    .map((d) => asCitation(root, d));
 }
 
 // --- loading ----------------------------------------------------------------
@@ -754,8 +776,22 @@ function printGoverning(argv) {
   return 0;
 }
 
+/** `--ungoverned`: the report behind `/audit`. Exits 0 whatever it finds, because an
+ *  ungoverned decision is a gap to close by backfill, not a broken commit (ADR-0030). */
+function printUngoverned() {
+  const root = process.cwd();
+  const ungoverned = ungovernedDecisions(root);
+  const inForce = loadDocs(root).filter(isInForceDecision).length;
+  for (const d of ungoverned) console.log(`ADR-${d.id} "${d.title}" (${d.path})`);
+  console.log(ungoverned.length
+    ? `${ungoverned.length} of ${inForce} in-force decision(s) carry no governs`
+    : `every in-force decision carries governs (${inForce} of ${inForce})`);
+  return 0;
+}
+
 function main(argv) {
   if (argv.includes('--governing')) return printGoverning(argv);
+  if (argv.includes('--ungoverned')) return printUngoverned();
   const quiet = argv.includes('--quiet');
   const roots = argv.filter((a) => !a.startsWith('--'));
   if (roots.length === 0) roots.push(process.cwd());

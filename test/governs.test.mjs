@@ -13,7 +13,7 @@ import { join, dirname } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { governingDecisions, lint } from '../scripts/lint-docs.mjs';
+import { governingDecisions, lint, ungovernedDecisions } from '../scripts/lint-docs.mjs';
 
 const LINTER = join(dirname(dirname(fileURLToPath(import.meta.url))), 'scripts', 'lint-docs.mjs');
 
@@ -148,4 +148,37 @@ test('--governing prints the query for a path, which is the command a capped den
   const run = (path) => execFileSync('node', [LINTER, '--governing', path], { cwd: root, encoding: 'utf8' });
   assert.equal(run('src/a.ts'), 'ADR-0001 "Decision 0001" (adr/0001-a.md)\n');
   assert.equal(run('lib/a.ts'), 'no in-force decision governs lib/a.ts\n');
+});
+
+// --- the ungoverned report (/audit) ---------------------------------------------
+
+test('the ungoverned report lists in-force decisions with no governs field, and nothing else', () => {
+  // An explicit `governs: []` is the author saying the decision governs no file, so only an
+  // absent field is a decision nobody has scoped yet. Superseded and proposed records are
+  // out of force and slices may not carry the field (R16), so none of them is a gap.
+  const root = corpus([
+    { file: '0001-a.md', id: '0001' },
+    { file: '0002-b.md', id: '0002', status: 'amended' },
+    { file: '0003-c.md', id: '0003', governs: 'governs: [src/**]\n' },
+    { file: '0004-d.md', id: '0004', governs: 'governs: []\n' },
+    { file: '0005-e.md', id: '0005', status: 'superseded' },
+    { file: '0006-f.md', id: '0006', status: 'proposed' },
+    { file: '0007-g.md', id: '0007', type: 'slice' },
+  ]);
+  assert.deepEqual(ungovernedDecisions(root), [
+    { id: '0001', title: 'Decision 0001', path: 'adr/0001-a.md' },
+    { id: '0002', title: 'Decision 0002', path: 'adr/0002-b.md' },
+  ]);
+});
+
+test('--ungoverned prints the report and exits 0, because a gap is reported, never failed', () => {
+  // ADR-0030 decision 1: failing it would make backfill all-or-nothing on a legacy corpus.
+  const root = corpus([
+    { file: '0001-a.md', id: '0001' },
+    { file: '0002-b.md', id: '0002', governs: 'governs: [src/**]\n' },
+  ]);
+  const run = () => execFileSync('node', [LINTER, '--ungoverned'], { cwd: root, encoding: 'utf8' });
+  assert.equal(run(), 'ADR-0001 "Decision 0001" (adr/0001-a.md)\n1 of 2 in-force decision(s) carry no governs\n');
+  writeFileSync(join(root, 'adr', '0001-a.md'), record({ id: '0001', governs: 'governs: []\n' }));
+  assert.equal(run(), 'every in-force decision carries governs (2 of 2)\n');
 });

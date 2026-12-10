@@ -243,6 +243,18 @@ export const MUTANTS = [
     replace: '',
   },
   {
+    label: 'ungoverned: report an explicit empty governs as a gap',
+    file: LINTER,
+    find: '&& d.data.governs === undefined)',
+    replace: '&& !(d.data.governs?.length > 0))',
+  },
+  {
+    label: 'ungoverned: fail the run when a decision is ungoverned',
+    file: LINTER,
+    find: "    : `every in-force decision carries governs (${inForce} of ${inForce})`);\n  return 0;",
+    replace: "    : `every in-force decision carries governs (${inForce} of ${inForce})`);\n  return ungoverned.length ? 1 : 0;",
+  },
+  {
     label: 'seed-governs: let the ledger into the seed',
     file: SEED,
     find: ", /^LEDGER\\.md$/]",
