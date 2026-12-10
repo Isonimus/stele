@@ -51,6 +51,11 @@ const CHANGELOG = 'scripts/build-changelog.mjs';
  */
 const HOOK_LINT = '.claude/hooks/post-tool-lint.mjs';
 const HOOK_DIGEST = '.claude/hooks/session-digest.mjs';
+const HOOK_GOVERNS = '.claude/hooks/pre-edit-governs.mjs';
+
+/** The dead-glob check (ADR-0030). Its candidate filter is in scope because it decides a
+ *  verdict, not because it reads git: an over-narrow prefix reports a live glob dead. */
+const GOVERNS = 'scripts/check-governs.mjs';
 
 /**
  * The curated mutant list. Each entry names one behaviour and the smallest edit that
@@ -214,6 +219,48 @@ export const MUTANTS = [
     file: HOOK_DIGEST,
     find: "/^- \\[[a-z]+\\] /.test(line)",
     replace: "/- \\[[a-z]+\\] /.test(line)",
+  },
+  {
+    label: 'IN_FORCE: treat a superseded decision as still governing',
+    file: LINTER,
+    find: "const IN_FORCE = ['accepted', 'amended'];",
+    replace: "const IN_FORCE = ['accepted', 'amended', 'superseded'];",
+  },
+  {
+    label: 'R16: test the raw entry for a climb instead of the normalised one',
+    file: LINTER,
+    find: "if (posix.normalize(entry).split('/')[0] === '..')",
+    replace: "if (entry.split('/')[0] === '..')",
+  },
+  {
+    label: 'literalPrefix: keep the trailing slash normalize leaves, filtering live globs away',
+    file: GOVERNS,
+    find: ".replace(/\\/+$/, '')",
+    replace: '',
+  },
+  {
+    label: 'pre-edit-governs: key the delivered set by session alone, ignoring the subagent',
+    file: HOOK_GOVERNS,
+    find: 'const context = payload?.agent_id ?? MAIN_CONTEXT;',
+    replace: 'const context = MAIN_CONTEXT;',
+  },
+  {
+    label: 'pre-edit-governs: deny every governed edit, so the retry never passes',
+    file: HOOK_GOVERNS,
+    find: 'decisions.filter((d) => !existsSync(join(dir, d.id)))',
+    replace: 'decisions',
+  },
+  {
+    label: "pre-edit-governs: clear the whole session on compaction, not the compacted context",
+    file: HOOK_GOVERNS,
+    find: 'rmSync(dir, { recursive: true, force: true });',
+    replace: "rmSync(join(dir, '..'), { recursive: true, force: true });",
+  },
+  {
+    label: 'pre-edit-governs: list every decision instead of capping the reason',
+    file: HOOK_GOVERNS,
+    find: 'while (kept > 0 && bytes(kept) > REASON_CAP_BYTES) kept--;',
+    replace: '',
   },
   {
     label: 'firstLostLine: compare body lines loosely',

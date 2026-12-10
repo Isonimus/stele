@@ -18,7 +18,9 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # 22, not 20: `path.matchesGlob`, which check-governs and the governs query use,
+          # is stable from 22.20 (ADR-0030). setup-node resolves '22' to the latest 22.x.
+          node-version: '22'
       # Invariants (rules 1–8 fail the build; rule 9 warns).
       - run: node scripts/lint-docs.mjs .
       # The generated index must match the corpus — a stale INDEX.md fails here.
@@ -37,6 +39,8 @@ jobs:
           else
             echo "::notice::no comparable base ref ($BASE) — immutability unchecked for this push"
           fi
+      # Every glob an in-force decision governs still matches a tracked file (ADR-0030).
+      - run: node scripts/check-governs.mjs HEAD
       # The changelog is generated from tags, so a tagged release that was not regenerated
       # fails here rather than reaching a reader as a stale file (ADR-0026).
       - run: node scripts/build-changelog.mjs --check .

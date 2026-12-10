@@ -53,7 +53,7 @@ inside `READ_SCOPE` and reports through exit 2, the only channel that reaches th
 installed into a consumer repo, and a repo with the layer off is enforced exactly as one with
 it on.
 
-`node scripts/lint-docs.mjs` checks fifteen rules and runs from a pre-commit hook and CI. The
+`node scripts/lint-docs.mjs` checks sixteen rules and runs from a pre-commit hook and CI. The
 hook checks the **commit**, not the working tree (ADR-0018), and runs two checks the linter
 cannot: the generated index matches the corpus, and immutable bodies only ever gained lines
 (`scripts/check-immutable.mjs`, ADR-0019).

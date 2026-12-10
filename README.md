@@ -206,6 +206,7 @@ Under the hood, the npm scripts are the enforcement surface:
 npm run lint       # node scripts/lint-docs.mjs .   — the invariant checker
 npm run index      # regenerate adr/INDEX.md
 npm run immutable  # immutable bodies only gained lines since HEAD
+npm run governs    # every in-force governs: glob still matches a tracked file
 npm run mutants    # do the tests actually bite? (mutation check)
 npm run changelog  # regenerate CHANGELOG.md from git tags (this repo only)
 npm test           # the regression suite (every rule has a fixture)
@@ -278,7 +279,9 @@ are graded by what can actually be mechanised
    carry their required sections in their own prose — a heading quoted inside a code fence
    is not compliance (R12/R13) — and citations and links resolve in the prose read as
    *instruction*: `CLAUDE.md`, `README.md`, `docs/`, the slash commands (R14/R15,
-   [ADR-0020](adr/0020-citations-are-checked-wherever-they-are-read.md)).
+   [ADR-0020](adr/0020-citations-are-checked-wherever-they-are-read.md)), and an ADR's
+   `governs:` globs are well formed: relative, inside the root, no braces (R16,
+   [ADR-0030](adr/0030-decisions-arrive-at-the-point-of-change.md)).
 
    Every rule reads inside one declared scope, which is exactly what the hook copies out of
    the staged tree — so a rule cannot pass in CI and do nothing in the hook, and a link
