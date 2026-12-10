@@ -25,7 +25,7 @@
 
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { isAbsolute, join, relative } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { governingDecisions } from '../../scripts/lint-docs.mjs';
@@ -46,8 +46,9 @@ export const DEFAULT_STORE = join(tmpdir(), 'stele-governs');
  *  2026-12-10: the main thread's payload carries no `agent_id`, a subagent's does. */
 const MAIN_CONTEXT = 'main';
 
-/** Session and agent ids come from the client and become path segments, so anything else
- *  is refused rather than built into a path. Measured ids are a UUID and 17 hex digits. */
+/** Session and agent ids come from the client, and decision ids from records a cloned repo
+ *  wrote; all three become path segments, so anything else is refused rather than built into
+ *  a path. Measured client ids are a UUID and 17 hex digits; record ids are four digits. */
 const SAFE_SEGMENT = /^[A-Za-z0-9-]+$/;
 
 /** `SessionStart` sources after which the context no longer holds what it read. A resume
@@ -81,13 +82,17 @@ function contextDir(payload, store) {
   return join(store, session, context);
 }
 
+/** One shell word for any path, so the command the overflow notice names runs as written
+ *  when the path holds a space or a quote. */
+const shellQuoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;
+
 /** The reason text, capped at REASON_CAP_BYTES. Each decision is one line of id, title and
  *  path; the notice that replaces the overflow names the query that lists them all. */
 export function denyReason(decisions, rootRelative) {
   const head = `${rootRelative} is governed by ${decisions.length} decision(s) not yet read in this `
     + 'context. Read each file below before editing it, then retry the edit; the retry is allowed.';
   const lines = decisions.map((d) => `- ADR-${d.id} "${d.title}" (${d.path})`);
-  const notice = (omitted) => `\n- and ${omitted} more: \`node scripts/lint-docs.mjs --governing ${rootRelative}\``;
+  const notice = (omitted) => `\n- and ${omitted} more: \`node scripts/lint-docs.mjs --governing ${shellQuoted(rootRelative)}\``;
   const bytes = (kept) => Buffer.byteLength(`${head}\n${lines.slice(0, kept).join('\n')}`)
     + (kept < lines.length ? Buffer.byteLength(notice(lines.length - kept)) : 0);
 
@@ -105,20 +110,25 @@ function preToolUse(payload, root, store) {
   // else, or a file outside the repo, is not something a decision here can govern.
   if (typeof target !== 'string' || !isAbsolute(target)) return ALLOW;
   const rootRelative = relative(root, target);
-  if (rootRelative === '' || rootRelative.startsWith('..') || isAbsolute(rootRelative)) return ALLOW;
+  // Climbing is a whole first segment: `..env` is a file in the root, not a way out of it.
+  if (rootRelative === '' || rootRelative.split(sep)[0] === '..' || isAbsolute(rootRelative)) return ALLOW;
 
   const decisions = governingDecisions(root, rootRelative);
   if (decisions.length === 0) return ALLOW;
 
   const dir = contextDir(payload, store);
   if (dir === null) return cannotRecord('the hook payload carries no usable session or agent id');
+  const unsafe = decisions.find((d) => !SAFE_SEGMENT.test(d.id));
+  if (unsafe) return cannotRecord(`${unsafe.path} has an id unusable as a file name: ${JSON.stringify(unsafe.id)}`);
 
   const undelivered = decisions.filter((d) => !existsSync(join(dir, d.id)));
   if (undelivered.length === 0) return ALLOW;
 
   // Recorded before denying, so the retry passes. An empty marker per decision because
-  // creating a file is atomic: two parallel edits cannot corrupt the set, and the worst
-  // race is the extra deny stele:ADR-0030 already accepts.
+  // creating a file is atomic, so two parallel edits cannot corrupt the set. Recording at
+  // deny time has a known hole: a second edit in the same parallel batch sees the marker and
+  // passes before the first deny was read. Closing it means recording delivery when the
+  // decision is read instead, which changes stele:ADR-0030 decision 6 (LEDGER.md).
   try {
     mkdirSync(dir, { recursive: true });
     for (const d of undelivered) writeFileSync(join(dir, d.id), '');

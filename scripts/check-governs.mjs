@@ -31,9 +31,11 @@ const git = (cwd, args, input) => execFileSync('git', args, {
   cwd, input, maxBuffer: 256 * 1024 * 1024,
 });
 
-/** Every tracked name in `tree`, root-relative with `/` separators as git writes them. */
+/** Every tracked name in `tree`, root-relative with `/` separators as git writes them.
+ *  `--full-tree` because without it git lists names relative to cwd, and a run from a
+ *  subdirectory then finds no records and passes in silence. */
 export function trackedNames(tree, cwd) {
-  return git(cwd, ['ls-tree', '-r', '--name-only', '-z', tree]).toString('utf8').split('\0').filter(Boolean);
+  return git(cwd, ['ls-tree', '-r', '--full-tree', '--name-only', '-z', tree]).toString('utf8').split('\0').filter(Boolean);
 }
 
 /**

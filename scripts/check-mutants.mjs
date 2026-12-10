@@ -255,6 +255,30 @@ export const MUTANTS = [
     replace: "    : `every in-force decision carries governs (${inForce} of ${inForce})`);\n  return ungoverned.length ? 1 : 0;",
   },
   {
+    label: 'pre-edit-governs: build a marker path from a record id unchecked',
+    file: HOOK_GOVERNS,
+    find: 'const unsafe = decisions.find((d) => !SAFE_SEGMENT.test(d.id));',
+    replace: 'const unsafe = undefined;',
+  },
+  {
+    label: "pre-edit-governs: read any name starting '..' as outside the repo",
+    file: HOOK_GOVERNS,
+    find: "rootRelative.split(sep)[0] === '..'",
+    replace: "rootRelative.startsWith('..')",
+  },
+  {
+    label: 'check-governs: list tree names relative to cwd',
+    file: GOVERNS,
+    find: "['ls-tree', '-r', '--full-tree', ",
+    replace: "['ls-tree', '-r', ",
+  },
+  {
+    label: 'seed-governs: read the record path relative to cwd',
+    file: SEED,
+    find: '`:(top)${recordPath}`',
+    replace: 'recordPath',
+  },
+  {
     label: 'seed-governs: let the ledger into the seed',
     file: SEED,
     find: ", /^LEDGER\\.md$/]",

@@ -148,6 +148,7 @@ test('--governing prints the query for a path, which is the command a capped den
   const run = (path) => execFileSync('node', [LINTER, '--governing', path], { cwd: root, encoding: 'utf8' });
   assert.equal(run('src/a.ts'), 'ADR-0001 "Decision 0001" (adr/0001-a.md)\n');
   assert.equal(run('lib/a.ts'), 'no in-force decision governs lib/a.ts\n');
+  assert.equal(run('./src/a.ts'), 'ADR-0001 "Decision 0001" (adr/0001-a.md)\n', 'a non-canonical spelling is the same path');
 });
 
 // --- the ungoverned report (/audit) ---------------------------------------------

@@ -157,6 +157,14 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   is delivery only if it fires once per session and path and always lets the retry through,
   because the hook cannot judge compliance (the probe blocked first attempts regardless) and
   must not try.
+- [bug] Two edits to files governed by the same decision, issued in one parallel batch, let
+  the second through unread: `pre-edit-governs.mjs` records a decision as delivered when it
+  denies, so the batch's second `PreToolUse` finds the marker and allows, before the model
+  has seen the first deny. Found by the slice 0031 adversarial pass, 2026-12-10; shown with
+  two sequential calls, and the batch itself is inferred from how the client runs hooks, not
+  yet observed. The fix records delivery when the decision file is read (a `PostToolUse` on
+  `Read`), which changes ADR-0030 decision 6 and needs a cap on repeated denies so a model
+  that never reads cannot loop, the re-entry ADR-0027 rejected. Measure the batch first.
 - [deferred] `slices/` directory and the ADR/slice split apply to **new** documents only.
   boxel's existing 130 keep `type:` in frontmatter instead — a physical split would
   rewrite 567 cross-references for no additional query power (ADR-0002).

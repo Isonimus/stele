@@ -47,6 +47,13 @@ function repo(files) {
   return root;
 }
 
+test('run from a subdirectory, the check still sees the whole tree', () => {
+  // `git ls-tree` lists names relative to cwd unless told otherwise, so from `scripts/` it
+  // found no records and passed a dead glob in silence. Found by the adversarial pass.
+  const root = repo({ 'adr/0001-a.md': adr('0001', { governs: 'governs: [gone.ts]' }), 'scripts/x.mjs': 'x' });
+  assert.equal(checkGoverns('HEAD', join(root, 'scripts')).length, 1);
+});
+
 test('a glob that matches a tracked file passes', () => {
   const root = repo({ 'adr/0001-a.md': adr('0001'), 'src/a.ts': 'x' });
   assert.deepEqual(checkGoverns('HEAD', root), []);

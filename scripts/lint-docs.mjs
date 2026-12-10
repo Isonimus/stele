@@ -770,7 +770,8 @@ function printGoverning(argv) {
     console.error('lint-docs: --governing needs a root-relative path');
     return 1;
   }
-  const decisions = governingDecisions(process.cwd(), path);
+  // Normalised because the matcher is literal about spelling: `./src/a.ts` is `src/a.ts`.
+  const decisions = governingDecisions(process.cwd(), posix.normalize(path));
   for (const d of decisions) console.log(`ADR-${d.id} "${d.title}" (${d.path})`);
   if (decisions.length === 0) console.log(`no in-force decision governs ${path}`);
   return 0;

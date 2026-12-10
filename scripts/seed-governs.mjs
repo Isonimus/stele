@@ -79,7 +79,8 @@ export function seedStaged(cwd = process.cwd()) {
  *  minus anything since deleted. */
 export function seedCommitted(recordPath, cwd = process.cwd()) {
   // --reverse: a record deleted and re-added has several adding commits; the first decided.
-  const adding = git(cwd, ['log', '--reverse', '--diff-filter=A', '--format=%H', '--', recordPath])
+  // `:(top)` reads the record path from the repo root, as every path here is, from any cwd.
+  const adding = git(cwd, ['log', '--reverse', '--diff-filter=A', '--format=%H', '--', `:(top)${recordPath}`])
     .split('\n').filter(Boolean);
   if (adding.length === 0) throw new Error(`no commit adds ${recordPath}; is it committed under that path?`);
   const changes = parseNumstat(git(cwd, ['diff-tree', '--root', '-r', '--no-commit-id', ...CHANGE_ARGS, adding[0]]));

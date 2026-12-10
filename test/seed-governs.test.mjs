@@ -110,6 +110,13 @@ test('backfill of a record deleted and re-added reads the first commit, which de
   assert.deepEqual(seedCommitted('adr/0001-a.md', root).governs, ['src/a.ts']);
 });
 
+test('backfill from a subdirectory reads the same commit and keeps root-relative paths', () => {
+  // HEAD's names were listed relative to cwd, so every seeded path looked "no longer tracked".
+  const root = repo();
+  commit(root, { 'adr/0001-a.md': 'record', 'src/a.ts': 'a' }, 'decide');
+  assert.deepEqual(seedCommitted('adr/0001-a.md', join(root, 'src')).governs, ['src/a.ts']);
+});
+
 test('backfill works when the record arrived in the root commit', () => {
   const root = repo();
   commit(root, { 'adr/0001-a.md': 'record', 'src/a.ts': 'a' }, 'root');

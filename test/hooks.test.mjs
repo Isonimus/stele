@@ -8,7 +8,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -365,6 +365,31 @@ test('an id unsafe as a path segment takes the same allow-with-error path', () =
   }
 });
 
+test('a record id unsafe as a path segment never becomes a marker path', () => {
+  // The decision id comes from a record in the repo, so a cloned repo chooses it. Found by
+  // the adversarial pass: `id: ../pwn` created an empty file outside the context's store.
+  const { root, store } = governedRepo();
+  writeFileSync(join(root, 'adr', '0003-bad.md'), `---\nid: '../pwn'\ntitle: "Bad"\ntype: architecture\n`
+    + `status: accepted\ndate: 2026-12-10\nsupersedes: []\nsuperseded_by: []\ngoverns: [src/**]\n---\n\n## Context\n\nx.\n`);
+  const result = governsHook({ payload: edit(root, 'src/a.ts'), root, store });
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.stdout, '');
+  assert.equal(existsSync(join(store, SESSION, 'pwn')), false, 'nothing written beside the context');
+});
+
+test('a governed file whose name starts with two dots is inside the repo, not outside it', () => {
+  // A string-prefix test read `..env` as a path climbing out of the root and allowed it.
+  const { root, store } = governedRepo();
+  writeFileSync(join(root, 'adr', '0003-dots.md'), `---\nid: '0003'\ntitle: "Dots"\ntype: architecture\n`
+    + `status: accepted\ndate: 2026-12-10\nsupersedes: []\nsuperseded_by: []\ngoverns: [..env]\n---\n\n## Context\n\nx.\n`);
+  assert.match(denied(governsHook({ payload: edit(root, '..env'), root, store })) ?? '', /ADR-0003/);
+});
+
+test('the overflow notice quotes the path, so the command it names runs as written', () => {
+  const many = Array.from({ length: 40 }, (_, i) => ({ id: String(i).padStart(4, '0'), title: 'x'.repeat(60), path: `adr/${i}.md` }));
+  assert.match(denyReason(many, "src/a b's.ts"), /--governing 'src\/a b'\\''s\.ts'`$/);
+});
+
 test('an event the hook is not wired for fails loud', () => {
   const { root, store } = governedRepo();
   assert.throws(() => governsHook({ payload: { hook_event_name: 'PostToolUse' }, root, store }), /unexpected hook event/);
@@ -385,6 +410,6 @@ test('the deny reason stays within its cap at and past the boundary, and names t
     const reason = denyReason([decision('0001', 10), decision('0002', exact - 10 + extra)], 'src/a.ts');
     assert.ok(Buffer.byteLength(reason) <= REASON_CAP_BYTES, `${Buffer.byteLength(reason)} bytes at +${extra}`);
     assert.match(reason, /ADR-0001/);
-    assert.match(reason, /and 1 more: `node scripts\/lint-docs\.mjs --governing src\/a\.ts`/);
+    assert.match(reason, /and 1 more: `node scripts\/lint-docs\.mjs --governing 'src\/a\.ts'`/);
   }
 });
