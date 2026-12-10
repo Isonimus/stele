@@ -153,3 +153,79 @@ No glob library: `path.matchesGlob` is Node's own (ADR-0025).
 ## As built
 
 To be written at merge.
+
+Shipped 2026-12-10 on `feat/governs-slice` in four commits: pieces 1 to 3 and 6 together,
+then the seed (4), the `/audit` report (5) and the backfill (7) one each. Every Definition
+of Done scenario was met, each with a test that names it:
+
+- The climbing glob fails R16 and `src/a.ts` passes without a source file being opened
+  (`test/governs.test.mjs`, the shape cases).
+- A dead glob in an `accepted` or `amended` record fails `check-governs.mjs`, naming the
+  record and the glob, while the same glob in a `superseded` one passes
+  (`test/check-governs.test.mjs`). The pre-commit hook was shown to refuse a commit that
+  orphans a glob, and CI runs the check on `HEAD`.
+- The first governed edit is denied with id, title and path, and the retry is allowed; a
+  subagent is denied once on its own key; compaction and `clear` re-arm only the compacted
+  context and `resume` re-arms nothing; an unwritable store or an unsafe id allows the edit
+  with a non-blocking error; and the reason stays within 1 KB at the boundary and 40 bytes
+  past it (`test/hooks.test.mjs`).
+
+**Live probe** (2026-12-10, Claude Code 2.1.236 in the VS Code extension, Node 22.22.3, the
+session that built this slice). The first `Edit` to `scripts/seed-governs.mjs` after the backfill was denied before
+the write, naming ADR-0030 with its title and path; `git status` showed the file
+untouched, and a marker appeared at `<tmpdir>/stele-governs/<session id>/main/0030`. After
+the decision was read, the identical edit was retried and passed. The hook entries had been
+added to `.claude/settings.json` earlier in the same session and were live without a
+restart. One difference from what ADR-0030 expected: the client labels the deny
+`PreToolUse:Edit hook error:`, which is the framing that decision rejected exit 2 for. Its
+step 1 measurement ran headless (`claude -p`) and saw that framing on exit 2 only, so the
+label may differ by client surface. It
+did not stop the read here, but the reader was the author with the full design in context,
+so this one probe is weak evidence that a cold model would read the decision rather than
+treat the hook as broken. The subagent and compaction paths were not probed live, only
+unit-tested; the boxel pilot (step 4 of the ledger item) is where a cold reader meets it.
+
+**What shipped beyond or apart from the Design:**
+
+- `check-governs.mjs` filters candidates by each glob's literal directory prefix before
+  calling `matchesGlob`, which recompiles its pattern per call: 100 dead globs over 10,000
+  names took 4.1 s without the filter and 30 ms with it. The first version of the filter
+  dropped live globs like `src//a.ts`, caught by a test written for it.
+- The query also has a CLI, `lint-docs.mjs --governing <path>`, because a deny cut at the
+  cap names a command the model can run for the rest.
+- The seed omits more than the Design listed: `LEDGER.md`, read as one of the records;
+  deletions, since a deleted path seeds a dead glob; and names holding glob characters. It
+  prints each omission with its reason.
+- `/audit` runs `lint-docs.mjs --ungoverned`, a report that always exits 0, rather than a
+  lint warning, which would fire for every ungoverned record on every commit. Only an
+  absent field is reported: `governs: []` counts as a decision that governs no file, a case
+  ADR-0030 does not address.
+- Backfill: ADR-0018, ADR-0019 and ADR-0021 are their seeds trimmed to the files each binds,
+  dropping `README.md`, `CLAUDE.md` and `package.json`, which describe them without being
+  bound. ADR-0027 and ADR-0030 were written by hand, because both were committed before
+  their code and their seeds missed the hooks or were empty. That is the blind spot
+  ADR-0030 decision 3 names, at its widest: following design-first with the record in its
+  own commit leaves the seed nothing to read.
+- The hook was written before its tests, against the testing standard. Its tests were
+  proven afterwards by mutants instead: `npm run mutants` grew from 25 to 43 non-exempt
+  entries across the governs modules, and every one is killed.
+
+**Adversarial pass** (one reviewer, given the diff without this slice). Five findings, all
+reproduced or read true. Four were fixed, each with a test that failed first and a mutant
+that reverses the fix:
+
+- A record's id became a marker file name unchecked, so `id: ../pwn` in a cloned repo made
+  the hook create a file outside the store. Record ids now pass the same segment check as
+  session and agent ids, or the edit takes the allow-with-error path.
+- `check-governs.mjs` and the seed's backfill listed tree names relative to cwd, so a run
+  from a subdirectory found no records and passed a dead glob in silence. Both now read the
+  whole tree.
+- A root file named `..env` was read as a path climbing out of the repo and never governed.
+- `--governing ./src/a.ts` found nothing, and the deny's overflow notice named the command
+  with the path unquoted.
+
+The fifth is a flaw in the Design above, which said the worst race is an extra deny. It is
+not: because delivery is recorded when the hook denies, a second edit in the same parallel
+batch finds the marker and passes before the first deny was read. Fixing it changes
+ADR-0030 decision 6, so it shipped as a `[bug]` in `LEDGER.md`, and the code comment that
+repeated the Design's claim now names the hole.

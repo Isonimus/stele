@@ -8,7 +8,9 @@
 // Prints a `governs:` block ready to paste into the record's frontmatter, and on stderr each
 // changed file it left out and why. A proposal, never a verdict: the author widens it to
 // globs or trims it, and the seed's known blind spot is a consumer written after the deciding
-// commit in a file that commit never touched, which only a widened glob covers.
+// commit in a file that commit never touched, which only a widened glob covers. A record
+// committed before any of its code is that blind spot whole: its seed is empty, as ADR-0027's
+// and ADR-0030's were at backfill, so their lists were written by hand.
 
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';

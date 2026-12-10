@@ -133,7 +133,8 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   generated reverse index, and delivery once per session and decision rather than per path.
   (3) Build it as a slice: `slices/0031-governs-delivery.md`, written 2026-12-10 after
   measuring that the session id survives compaction and that a subagent's hook sees its
-  parent's session id, so delivery is keyed per context. (4) Pilot it in boxel, replaying the
+  parent's session id, so delivery is keyed per context; built 2026-12-10, with a live probe
+  of the deny recorded under the slice's As built. (4) Pilot it in boxel, replaying the
   `boxel:ADR-0224` change with injection on as the Definition of Done. Backfill is
   incremental: new decisions plus the most cited old ones, with files governed by nothing
   reported, not failed (ADR-0027, ADR-0012).
@@ -165,6 +166,13 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   yet observed. The fix records delivery when the decision file is read (a `PostToolUse` on
   `Read`), which changes ADR-0030 decision 6 and needs a cap on repeated denies so a model
   that never reads cannot loop, the re-entry ADR-0027 rejected. Measure the batch first.
+- [decision] ADR-0011 says a slice is mutable until merge, but the pre-commit hook's
+  immutability check freezes a slice body at its first commit, since it compares each commit
+  with its parent and cannot tell an unmerged slice from a merged one (ADR-0019). Hit
+  2026-12-10: slice 0031 was committed before its code, as design-first asks, and its
+  `## As built` could not replace the placeholder line, which stays in the body. Decide which
+  rule yields: exempt slices absent from the default branch, or write a slice's placeholder
+  as nothing so As built only ever appends (ADR-0011, ADR-0019).
 - [deferred] `slices/` directory and the ADR/slice split apply to **new** documents only.
   boxel's existing 130 keep `type:` in frontmatter instead — a physical split would
   rewrite 567 cross-references for no additional query power (ADR-0002).
