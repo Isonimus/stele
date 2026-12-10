@@ -31,6 +31,7 @@ const VENDORED = [
   ['scripts/build-index.mjs', 'scripts/build-index.mjs'],
   ['scripts/check-immutable.mjs', 'scripts/check-immutable.mjs'],
   ['scripts/check-governs.mjs', 'scripts/check-governs.mjs'],
+  ['scripts/seed-governs.mjs', 'scripts/seed-governs.mjs'],
   ['.claude/hooks/pre-commit', '.claude/hooks/pre-commit'],
 ];
 

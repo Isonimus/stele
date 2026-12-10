@@ -207,6 +207,7 @@ npm run lint       # node scripts/lint-docs.mjs .   — the invariant checker
 npm run index      # regenerate adr/INDEX.md
 npm run immutable  # immutable bodies only gained lines since HEAD
 npm run governs    # every in-force governs: glob still matches a tracked file
+npm run seed -- --staged   # propose governs: for a decision from the staged files
 npm run mutants    # do the tests actually bite? (mutation check)
 npm run changelog  # regenerate CHANGELOG.md from git tags (this repo only)
 npm test           # the regression suite (every rule has a fixture)
@@ -218,7 +219,10 @@ npm test           # the regression suite (every rule has a fixture)
 
 **Record a decision.** `/adr "Use a hand-rolled frontmatter parser"`. Fill Context /
 Decision / Consequences, cite measured numbers where a question has a measurable answer, and
-commit. Never edit it afterward.
+commit. Never edit it afterward. Its frontmatter may carry `governs:`, a list of globs for
+the files the decision governs, so an edit to one of them is told to read it first (ADR-0030).
+`/wrap-up` proposes that list from the files staged with the record; widen it to globs or trim
+it before you commit.
 
 **A decision changed.** Do *not* edit the old ADR. `/adr` a new one, set `supersedes: [NNNN]`
 on it and `superseded_by` on the old, and spend a paragraph on *why the old reasoning was

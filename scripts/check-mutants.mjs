@@ -57,6 +57,10 @@ const HOOK_GOVERNS = '.claude/hooks/pre-edit-governs.mjs';
  *  verdict, not because it reads git: an over-narrow prefix reports a live glob dead. */
 const GOVERNS = 'scripts/check-governs.mjs';
 
+/** The governs seed (ADR-0030 decision 3): each entry reverses a choice of what a decision
+ *  is seeded with, since a wrong seed governs files the decision never touched. */
+const SEED = 'scripts/seed-governs.mjs';
+
 /**
  * The curated mutant list. Each entry names one behaviour and the smallest edit that
  * reverses it.
@@ -236,6 +240,36 @@ export const MUTANTS = [
     label: 'literalPrefix: keep the trailing slash normalize leaves, filtering live globs away',
     file: GOVERNS,
     find: ".replace(/\\/+$/, '')",
+    replace: '',
+  },
+  {
+    label: 'seed-governs: let the ledger into the seed',
+    file: SEED,
+    find: ", /^LEDGER\\.md$/]",
+    replace: ']',
+  },
+  {
+    label: 'seed-governs: seed deleted paths too',
+    file: SEED,
+    find: "'--diff-filter=ACM'",
+    replace: "'--diff-filter=ACMD'",
+  },
+  {
+    label: 'seed-governs: read the latest commit that added the record, not the first',
+    file: SEED,
+    find: "['log', '--reverse', ",
+    replace: "['log', ",
+  },
+  {
+    label: 'seed-governs: keep files the deciding commit touched that are gone now',
+    file: SEED,
+    find: "if (tracked && !tracked.has(path)) return 'no longer tracked';",
+    replace: '',
+  },
+  {
+    label: 'seed-governs: seed binaries',
+    file: SEED,
+    find: "if (binary) return 'binary';",
     replace: '',
   },
   {

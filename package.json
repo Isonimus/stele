@@ -46,6 +46,7 @@
     "changelog": "node scripts/build-changelog.mjs .",
     "immutable": "node scripts/check-immutable.mjs",
     "governs": "node scripts/check-governs.mjs",
+    "seed": "node scripts/seed-governs.mjs",
     "mutants": "node scripts/check-mutants.mjs",
     "scan": "node scripts/scan-legacy.mjs",
     "migrate": "node scripts/migrate-adrs.mjs",

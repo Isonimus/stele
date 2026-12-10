@@ -32,7 +32,7 @@ const git = (cwd, args, input) => execFileSync('git', args, {
 });
 
 /** Every tracked name in `tree`, root-relative with `/` separators as git writes them. */
-function trackedNames(tree, cwd) {
+export function trackedNames(tree, cwd) {
   return git(cwd, ['ls-tree', '-r', '--name-only', '-z', tree]).toString('utf8').split('\0').filter(Boolean);
 }
 
@@ -67,7 +67,7 @@ function recordsIn(tree, cwd, names) {
 }
 
 /** Characters that make a glob segment a pattern rather than a literal directory name. */
-const PATTERN_CHARS = /[*?[\]{}()!+@]/;
+export const PATTERN_CHARS = /[*?[\]{}()!+@]/;
 
 /**
  * The directory prefix every name matching `glob` must start with: its leading segments up
