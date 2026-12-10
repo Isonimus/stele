@@ -6,6 +6,10 @@ status: amended
 date: 2026-09-09
 supersedes: []
 superseded_by: []
+governs:
+  - .claude/hooks/*.mjs
+  - .claude/settings.json
+  - test/hooks.test.mjs
 ---
 
 # ADR-0027 — The Claude lifecycle hook is a fast path, not a second floor

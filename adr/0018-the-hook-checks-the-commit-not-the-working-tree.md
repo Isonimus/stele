@@ -6,6 +6,10 @@ status: amended
 date: 2026-07-27
 supersedes: []
 superseded_by: []
+governs:
+  - .claude/hooks/pre-commit
+  - scripts/init-method.mjs
+  - test/pre-commit.test.mjs
 ---
 
 # ADR 0018 — The hook checks the commit, not the working tree

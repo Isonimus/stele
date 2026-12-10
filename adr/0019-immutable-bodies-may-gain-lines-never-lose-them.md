@@ -6,6 +6,9 @@ status: accepted
 date: 2026-07-27
 supersedes: []
 superseded_by: []
+governs:
+  - scripts/check-immutable.mjs
+  - test/check-immutable.test.mjs
 ---
 
 # ADR 0019 — Immutable bodies may gain lines, never lose them

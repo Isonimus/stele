@@ -6,6 +6,14 @@ status: accepted
 date: 2026-11-09
 supersedes: []
 superseded_by: []
+governs:
+  - .claude/hooks/pre-edit-governs.mjs
+  - scripts/check-governs.mjs
+  - scripts/lint-docs.mjs
+  - scripts/seed-governs.mjs
+  - test/check-governs.test.mjs
+  - test/governs.test.mjs
+  - test/seed-governs.test.mjs
 ---
 
 # ADR-0030: Decisions arrive at the point of change
