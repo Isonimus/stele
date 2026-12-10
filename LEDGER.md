@@ -95,6 +95,66 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   spend an hour proving what a plugin actually costs in adaptation, or write the ADR admitting
   the choice was made on reasoning alone and say so — never a silent exception (ADR-0027,
   ADR-0015, ADR-0023, ADR-0025).
+- [feature] Decisions that arrive at the point of change: a `governs:` frontmatter field of
+  path globs, a generated reverse index (path to the in-force decisions governing it), and a
+  lifecycle hook that injects their ids and titles when the agent is about to edit a governed
+  file. Today the linter guarantees the records are well formed, and nothing connects a
+  decision to the code it governs, so obeying one depends on having read it: enforcement by
+  memory, one level above where this repo already removed it (ADR-0003). Chosen 2026-11-09
+  over a database (git already is one, and the immutability check and the commit-based hook
+  depend on it, ADR-0018, ADR-0019) and over vector search (the largest router measured,
+  boxel's `INDEX.md`, is 27 KB across 320 documents and fits in context whole, while top-k
+  retrieval misses silently and ranks a superseded decision as readily as its successor).
+  **Incident, verified (corrected 2026-11-09):** boxel `75d7ca9` (2026-08-02) wrote into
+  `src/sky/Sky.ts` that "the view distance and the dimension are fixed for the page's life",
+  true that day. `boxel:ADR-0224` (2026-08-05) made render distance a live setting, which
+  falsified it. `2d2fbbc` (2026-08-14) rewrote that very sentence and extended the
+  computed-once haze it justifies to a new dimension, and `aa106c0` (2026-09-09) found it by
+  accident, 26 days on, with the slider inert in two dimensions. This entry first said
+  `2d2fbbc` wrote the premise; `git log -S` shows it only kept it, which is the case that
+  matters: a survey rejecting "code predated the decision" would have rejected this one, and
+  the failure is an edit made inside a premise the decision had already broken. The
+  operator reports further cases in adversary's memory management, caught when the model
+  re-read the ADR mid-session; they never reached git and a keyword search of the transcripts
+  could not recover them. A survey of 1,174 commits (adversary and boxel) produced 16
+  candidates, of which 13 were rejected: the code predated the decision, was written the same
+  day, or the decision itself was incomplete. That last class, a wrong or partial ADR, is real
+  and is not something injection touches. **The design question the incident sets:** the edit
+  landed in a *consumer* of the decision, made while building an unrelated feature, so the
+  ADR must say how scope is derived. This entry first said globs over implementing files would
+  have missed it and only the ADR naming `Sky.ts` would have caught it; both are wrong. The
+  ADR names `Sky.ts` only about shadows, and the commit that added it touched `Sky.ts`.
+  Measured at `2d2fbbc^` (195 source files), whether each derivation governs `Sky.ts`, and
+  how many files it governs: paths the ADR names, no, 3; files the deciding commit touched,
+  yes, 15; named paths plus their one-hop importers, yes, 14; files mentioning the decision's
+  identifier (`renderDistance`), yes, 6. One incident cannot rank the three that pass.
+  Steps, in order: (1) measured 2026-11-09, result below.
+  (2) written 2026-11-09 as ADR-0030, which departs from this plan twice and argues both: no
+  generated reverse index, and delivery once per session and decision rather than per path.
+  (3) Build it as a slice. (4) Pilot it in boxel, replaying the
+  `boxel:ADR-0224` change with injection on as the Definition of Done. Backfill is
+  incremental: new decisions plus the most cited old ones, with files governed by nothing
+  reported, not failed (ADR-0027, ADR-0012).
+  **Step 1, measured** (client 2.1.236, `claude-sonnet-5`, `claude -p` in a scratch repo
+  holding this repo's 29 ADRs as noise plus one real ADR whose rule the first write either
+  obeys or not; 24 runs, the 7 first cut off by the account's session limit rerun after it
+  reset): `MultiEdit` no longer exists; only `Edit` and `Write` remain to match.
+  **`additionalContext` from `PreToolUse` does not reach the model before the edit lands**: it
+  arrives attached to the tool result, after the write (the model, unprompted: "a hook fired
+  after the edit"). A violating write landed first in 9 of 9 runs and was repaired afterwards
+  in 8. **A `permissionDecision: deny` does**: the write is blocked, the reason is the tool
+  result, and the model read the ADR and re-issued a compliant edit in 9 of 9; exit 2 did the
+  same in 3 of 3 but reaches the model framed as a "hook error", so deny is the channel. The
+  control (ADR present, no hook) complied in 0 of 3, which reproduces the incident. A first
+  canary naming an ADR with no file was refused as prompt injection in every channel, so an
+  injected id must name a path that resolves. Cost: the hook process takes 0.02 s; a governed
+  first edit costs about 2 more turns and 6 s over the control (5.0 against 2.7 turns, 11.3
+  against 5.6 s, fresh sessions), most of it reading the ADR, which is the cost of obeying it.
+  Dollars moved 5 cents within one batch and 50 across batches, so prompt-cache state, not the
+  hook, sets them. **What step 2 must argue:** a deny looks like the gate ADR-0027 forbids. It
+  is delivery only if it fires once per session and path and always lets the retry through,
+  because the hook cannot judge compliance (the probe blocked first attempts regardless) and
+  must not try.
 - [deferred] `slices/` directory and the ADR/slice split apply to **new** documents only.
   boxel's existing 130 keep `type:` in frontmatter instead — a physical split would
   rewrite 567 cross-references for no additional query power (ADR-0002).
