@@ -169,6 +169,15 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   proven on gamatar's all-architecture corpus — but a fresh repo still has no set, so init
   must prompt for or detect it and pass `--arch`. Without that, everything defaults to
   `slice` (ADR-0003).
+- [feature] `/init-method` should walk the operator through every choice setup needs, in
+  one guided step, instead of leaving each to be discovered: whether to install the
+  lifecycle layer (the `PostToolUse` lint, the `SessionStart` digest and, since slice 0031,
+  the `governs:` delivery hook), the architectural `type:` set from the survey item above,
+  and the `pre-commit` framework composition it already detects (ADR-0008). Raised
+  2026-12-10. **Blocked** on the `[decision]` item on how the hook layer is delivered: until
+  it is settled between a merged `.claude/settings.json` and a plugin, the opt-in has
+  nothing to install, so asking it would be an empty question (ADR-0027, ADR-0030). Build it
+  as its own slice once that lands.
 - [audit] 4 boxel ADRs are `type: batch` by title (`0061, 0070, 0074, 0106`); roughly 8
   more are batches by *content* under ordinary titles, left as `slice` because no textual
   signal separates them — the same absence that motivates ADR-0002. Decide whether batch is
