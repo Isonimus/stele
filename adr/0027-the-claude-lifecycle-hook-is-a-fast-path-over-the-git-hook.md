@@ -166,3 +166,10 @@ ADR-0030 adds a third job to decision 2: a `PreToolUse` deny, once per session a
 that names the decisions governing a file before its first edit and always lets the retry
 through. It judges nothing about the edit, so the rejection above of a `PreToolUse` deny on an
 immutable body still stands, and decision 1 is unchanged.
+
+## Amendment 2026-12-10: the layer is delivered as a plugin
+
+ADR-0032 settles the delivery vehicle this record left open. The hook wiring ships as a Claude
+Code plugin and the scripts it runs stay vendored, so decision 4's merge into
+`.claude/settings.json` is not built: the platform's install writes that file itself, and the
+installer never parses it. Decisions 1, 2, 3 and 5 are unchanged.

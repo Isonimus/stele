@@ -81,20 +81,13 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
     (ADR-0017) found and fixed two defects in them first: the cap hid the edit's own error on a
     corpus deeper than ten errors, and the digest dropped an item that fitted and then blamed
     the budget for it.
-  - **What is left is the installer half only**, and it still waits on the delivery decision
-    below. `.claude/settings.json` is deliberately absent from `package.json` `files`, so
-    nothing reaches a consumer repo until that step exists (ADR-0027 clause 5).
-- [decision] The hook layer is delivered as a vendored `.claude/settings.json` merged by
-  `/init-method` — decided 2026-09-10, and **provisional on purpose.** The alternative is a
-  Claude Code plugin carrying `hooks/hooks.json` plus the commands; a plugin is the platform's
-  own answer and therefore ADR-0025's default, but it moves the commands out of the repo tree
-  and takes the per-repo adaptation of ADR-0023 with them, which is a real loss since a Python
-  repo cutting the rule about `any` is use, not drift. **This is not yet an ADR, and cannot be
-  one as it stands:** ADR-0025 requires a departure from the established solution to be argued
-  with a named cost *and a measured build*, and no plugin has been built or measured. Either
-  spend an hour proving what a plugin actually costs in adaptation, or write the ADR admitting
-  the choice was made on reasoning alone and say so — never a silent exception (ADR-0027,
-  ADR-0015, ADR-0023, ADR-0025).
+  - **What is left is the delivery half**, settled 2026-12-10 by ADR-0032 after a measured
+    plugin probe: build the plugin (manifests, `hooks/hooks.json`, the shim) with this repo as
+    its own marketplace, vendor `.claude/hooks/*.mjs` through `/init-method`, have it report
+    the install commands rather than run them, decide whether this repo keeps its own
+    `.claude/settings.json` wiring beside the plugin, and verify live that plugin hooks fire in
+    the VS Code extension and what folder trust offers. Build it as a slice (ADR-0027,
+    ADR-0032).
 - [feature] Decisions that arrive at the point of change: a `governs:` frontmatter field of
   path globs, a generated reverse index (path to the in-force decisions governing it), and a
   lifecycle hook that injects their ids and titles when the agent is about to edit a governed
@@ -190,10 +183,9 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   lifecycle layer (the `PostToolUse` lint, the `SessionStart` digest and, since slice 0031,
   the `governs:` delivery hook), the architectural `type:` set from the survey item above,
   and the `pre-commit` framework composition it already detects (ADR-0008). Raised
-  2026-12-10. **Blocked** on the `[decision]` item on how the hook layer is delivered: until
-  it is settled between a merged `.claude/settings.json` and a plugin, the opt-in has
-  nothing to install, so asking it would be an empty question (ADR-0027, ADR-0030). Build it
-  as its own slice once that lands.
+  2026-12-10. Delivery is settled (ADR-0032: the opt-in is installing the plugin), but the
+  plugin is not built, so the walkthrough still has nothing to point at; build it as its own
+  slice after the hook layer's delivery slice (ADR-0027, ADR-0030, ADR-0032).
 - [audit] 4 boxel ADRs are `type: batch` by title (`0061, 0070, 0074, 0106`); roughly 8
   more are batches by *content* under ordinary titles, left as `slice` because no textual
   signal separates them — the same absence that motivates ADR-0002. Decide whether batch is
