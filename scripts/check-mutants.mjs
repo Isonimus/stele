@@ -51,6 +51,15 @@ const CHANGELOG = 'scripts/build-changelog.mjs';
  */
 const HOOK_LINT = '.claude/hooks/post-tool-lint.mjs';
 const HOOK_DIGEST = '.claude/hooks/session-digest.mjs';
+const HOOK_GOVERNS = '.claude/hooks/pre-edit-governs.mjs';
+
+/** The dead-glob check (ADR-0030). Its candidate filter is in scope because it decides a
+ *  verdict, not because it reads git: an over-narrow prefix reports a live glob dead. */
+const GOVERNS = 'scripts/check-governs.mjs';
+
+/** The governs seed (ADR-0030 decision 3): each entry reverses a choice of what a decision
+ *  is seeded with, since a wrong seed governs files the decision never touched. */
+const SEED = 'scripts/seed-governs.mjs';
 
 /**
  * The curated mutant list. Each entry names one behaviour and the smallest edit that
@@ -214,6 +223,114 @@ export const MUTANTS = [
     file: HOOK_DIGEST,
     find: "/^- \\[[a-z]+\\] /.test(line)",
     replace: "/- \\[[a-z]+\\] /.test(line)",
+  },
+  {
+    label: 'IN_FORCE: treat a superseded decision as still governing',
+    file: LINTER,
+    find: "const IN_FORCE = ['accepted', 'amended'];",
+    replace: "const IN_FORCE = ['accepted', 'amended', 'superseded'];",
+  },
+  {
+    label: 'R16: test the raw entry for a climb instead of the normalised one',
+    file: LINTER,
+    find: "if (posix.normalize(entry).split('/')[0] === '..')",
+    replace: "if (entry.split('/')[0] === '..')",
+  },
+  {
+    label: 'literalPrefix: keep the trailing slash normalize leaves, filtering live globs away',
+    file: GOVERNS,
+    find: ".replace(/\\/+$/, '')",
+    replace: '',
+  },
+  {
+    label: 'ungoverned: report an explicit empty governs as a gap',
+    file: LINTER,
+    find: '&& d.data.governs === undefined)',
+    replace: '&& !(d.data.governs?.length > 0))',
+  },
+  {
+    label: 'ungoverned: fail the run when a decision is ungoverned',
+    file: LINTER,
+    find: "    : `every in-force decision carries governs (${inForce} of ${inForce})`);\n  return 0;",
+    replace: "    : `every in-force decision carries governs (${inForce} of ${inForce})`);\n  return ungoverned.length ? 1 : 0;",
+  },
+  {
+    label: 'pre-edit-governs: build a marker path from a record id unchecked',
+    file: HOOK_GOVERNS,
+    find: 'const unsafe = decisions.find((d) => !SAFE_SEGMENT.test(d.id));',
+    replace: 'const unsafe = undefined;',
+  },
+  {
+    label: "pre-edit-governs: read any name starting '..' as outside the repo",
+    file: HOOK_GOVERNS,
+    find: "rootRelative.split(sep)[0] === '..'",
+    replace: "rootRelative.startsWith('..')",
+  },
+  {
+    label: 'check-governs: list tree names relative to cwd',
+    file: GOVERNS,
+    find: "['ls-tree', '-r', '--full-tree', ",
+    replace: "['ls-tree', '-r', ",
+  },
+  {
+    label: 'seed-governs: read the record path relative to cwd',
+    file: SEED,
+    find: '`:(top)${recordPath}`',
+    replace: 'recordPath',
+  },
+  {
+    label: 'seed-governs: let the ledger into the seed',
+    file: SEED,
+    find: ", /^LEDGER\\.md$/]",
+    replace: ']',
+  },
+  {
+    label: 'seed-governs: seed deleted paths too',
+    file: SEED,
+    find: "'--diff-filter=ACM'",
+    replace: "'--diff-filter=ACMD'",
+  },
+  {
+    label: 'seed-governs: read the latest commit that added the record, not the first',
+    file: SEED,
+    find: "['log', '--reverse', ",
+    replace: "['log', ",
+  },
+  {
+    label: 'seed-governs: keep files the deciding commit touched that are gone now',
+    file: SEED,
+    find: "if (tracked && !tracked.has(path)) return 'no longer tracked';",
+    replace: '',
+  },
+  {
+    label: 'seed-governs: seed binaries',
+    file: SEED,
+    find: "if (binary) return 'binary';",
+    replace: '',
+  },
+  {
+    label: 'pre-edit-governs: key the delivered set by session alone, ignoring the subagent',
+    file: HOOK_GOVERNS,
+    find: 'const context = payload?.agent_id ?? MAIN_CONTEXT;',
+    replace: 'const context = MAIN_CONTEXT;',
+  },
+  {
+    label: 'pre-edit-governs: deny every governed edit, so the retry never passes',
+    file: HOOK_GOVERNS,
+    find: 'decisions.filter((d) => !existsSync(join(dir, d.id)))',
+    replace: 'decisions',
+  },
+  {
+    label: "pre-edit-governs: clear the whole session on compaction, not the compacted context",
+    file: HOOK_GOVERNS,
+    find: 'rmSync(dir, { recursive: true, force: true });',
+    replace: "rmSync(join(dir, '..'), { recursive: true, force: true });",
+  },
+  {
+    label: 'pre-edit-governs: list every decision instead of capping the reason',
+    file: HOOK_GOVERNS,
+    find: 'while (kept > 0 && bytes(kept) > REASON_CAP_BYTES) kept--;',
+    replace: '',
   },
   {
     label: 'firstLostLine: compare body lines loosely',

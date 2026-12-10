@@ -169,6 +169,24 @@ test('the hook sees the prose files, not only the corpus', () => {
   assert.match(result.output, /R14/);
 });
 
+test('the hook refuses a commit that leaves a governs glob matching nothing', () => {
+  // Through a real commit because the defect this guards is the hook handing the check the
+  // wrong tree: the file is deleted in the index and still present on disk, so a check
+  // reading the working copy would pass the commit that stops the delivery (ADR-0030).
+  const target = installedRepo();
+  mkdirSync(join(target, 'src'));
+  writeFileSync(join(target, 'src', 'a.ts'), 'x\n');
+  writeFileSync(join(target, 'adr', '0001-decision-0001.md'), adr('0001', 'governs: [src/a.ts]\n'));
+  git(target, 'add', '-A');
+  assert.ok(tryCommit(target, 'governs a live file').ok, 'a live glob must pass');
+
+  git(target, 'rm', '-q', '--cached', 'src/a.ts');
+  const result = tryCommit(target, 'untracks the governed file');
+
+  assert.equal(result.ok, false, 'a dead glob must not reach a commit');
+  assert.match(result.output, /GOVERNS {2}adr\/0001-decision-0001\.md: governs "src\/a\.ts" matches no tracked file/);
+});
+
 test('a commit that drops the vendored checker is refused, not silently unchecked', () => {
   const target = installedRepo();
   git(target, 'rm', '-q', '--cached', 'scripts/lint-docs.mjs');

@@ -131,7 +131,10 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   Steps, in order: (1) measured 2026-11-09, result below.
   (2) written 2026-11-09 as ADR-0030, which departs from this plan twice and argues both: no
   generated reverse index, and delivery once per session and decision rather than per path.
-  (3) Build it as a slice. (4) Pilot it in boxel, replaying the
+  (3) Build it as a slice: `slices/0031-governs-delivery.md`, written 2026-12-10 after
+  measuring that the session id survives compaction and that a subagent's hook sees its
+  parent's session id, so delivery is keyed per context; built 2026-12-10, with a live probe
+  of the deny recorded under the slice's As built. (4) Pilot it in boxel, replaying the
   `boxel:ADR-0224` change with injection on as the Definition of Done. Backfill is
   incremental: new decisions plus the most cited old ones, with files governed by nothing
   reported, not failed (ADR-0027, ADR-0012).
@@ -155,6 +158,21 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   is delivery only if it fires once per session and path and always lets the retry through,
   because the hook cannot judge compliance (the probe blocked first attempts regardless) and
   must not try.
+- [bug] Two edits to files governed by the same decision, issued in one parallel batch, let
+  the second through unread: `pre-edit-governs.mjs` records a decision as delivered when it
+  denies, so the batch's second `PreToolUse` finds the marker and allows, before the model
+  has seen the first deny. Found by the slice 0031 adversarial pass, 2026-12-10; shown with
+  two sequential calls, and the batch itself is inferred from how the client runs hooks, not
+  yet observed. The fix records delivery when the decision file is read (a `PostToolUse` on
+  `Read`), which changes ADR-0030 decision 6 and needs a cap on repeated denies so a model
+  that never reads cannot loop, the re-entry ADR-0027 rejected. Measure the batch first.
+- [decision] ADR-0011 says a slice is mutable until merge, but the pre-commit hook's
+  immutability check freezes a slice body at its first commit, since it compares each commit
+  with its parent and cannot tell an unmerged slice from a merged one (ADR-0019). Hit
+  2026-12-10: slice 0031 was committed before its code, as design-first asks, and its
+  `## As built` could not replace the placeholder line, which stays in the body. Decide which
+  rule yields: exempt slices absent from the default branch, or write a slice's placeholder
+  as nothing so As built only ever appends (ADR-0011, ADR-0019).
 - [deferred] `slices/` directory and the ADR/slice split apply to **new** documents only.
   boxel's existing 130 keep `type:` in frontmatter instead — a physical split would
   rewrite 567 cross-references for no additional query power (ADR-0002).
@@ -167,6 +185,15 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   proven on gamatar's all-architecture corpus — but a fresh repo still has no set, so init
   must prompt for or detect it and pass `--arch`. Without that, everything defaults to
   `slice` (ADR-0003).
+- [feature] `/init-method` should walk the operator through every choice setup needs, in
+  one guided step, instead of leaving each to be discovered: whether to install the
+  lifecycle layer (the `PostToolUse` lint, the `SessionStart` digest and, since slice 0031,
+  the `governs:` delivery hook), the architectural `type:` set from the survey item above,
+  and the `pre-commit` framework composition it already detects (ADR-0008). Raised
+  2026-12-10. **Blocked** on the `[decision]` item on how the hook layer is delivered: until
+  it is settled between a merged `.claude/settings.json` and a plugin, the opt-in has
+  nothing to install, so asking it would be an empty question (ADR-0027, ADR-0030). Build it
+  as its own slice once that lands.
 - [audit] 4 boxel ADRs are `type: batch` by title (`0061, 0070, 0074, 0106`); roughly 8
   more are batches by *content* under ordinary titles, left as `slice` because no textual
   signal separates them — the same absence that motivates ADR-0002. Decide whether batch is

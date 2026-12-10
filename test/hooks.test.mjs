@@ -8,13 +8,16 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 import { evaluate } from '../.claude/hooks/post-tool-lint.mjs';
 import { DIGEST_BUDGET_BYTES, buildDigest, openLedgerItems } from '../.claude/hooks/session-digest.mjs';
+import {
+  REASON_CAP_BYTES, denyReason, evaluate as governsHook,
+} from '../.claude/hooks/pre-edit-governs.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (name) => join(here, 'fixtures', name);
@@ -225,4 +228,188 @@ test("this repo's own digest is inside the budget", () => {
   const digest = buildDigest(join(here, '..'));
   assert.ok(Buffer.byteLength(digest) < DIGEST_BUDGET_BYTES);
   assert.doesNotMatch(digest, /omitted to stay inside the digest budget/);
+});
+
+// --- governs delivery (ADR-0030) ----------------------------------------------
+
+/** A repo whose decisions govern `src/`: ADR-0001 governs every file there, ADR-0002 only
+ *  `src/b.ts`. No source file need exist: delivery reads the records, never the target. */
+function governedRepo() {
+  const root = mkdtempSync(join(tmpdir(), 'hook-governs-'));
+  mkdirSync(join(root, 'adr'));
+  const record = (id, governs) => `---\nid: '${id}'\ntitle: "Rule ${id}"\ntype: architecture\n`
+    + `status: accepted\ndate: 2026-12-10\nsupersedes: []\nsuperseded_by: []\ngoverns: [${governs}]\n---\n\n## Context\n\nx.\n`;
+  writeFileSync(join(root, 'adr', '0001-one.md'), record('0001', 'src/**'));
+  writeFileSync(join(root, 'adr', '0002-two.md'), record('0002', 'src/b.ts'));
+  return { root, store: mkdtempSync(join(tmpdir(), 'hook-store-')) };
+}
+
+const SESSION = 'b2f1c3a4-0000-4000-8000-000000000001';
+
+/** A `PreToolUse` payload of the measured shape: a subagent's carries its parent's
+ *  `session_id` plus its own `agent_id`, the main thread's carries no `agent_id`. */
+const edit = (root, file, { agent, tool = 'Edit', session = SESSION } = {}) => ({
+  hook_event_name: 'PreToolUse',
+  session_id: session,
+  ...(agent ? { agent_id: agent } : {}),
+  tool_name: tool,
+  tool_input: tool === 'NotebookEdit' ? { notebook_path: join(root, file) } : { file_path: join(root, file) },
+});
+
+const compacted = ({ agent, source = 'compact' } = {}) => ({
+  hook_event_name: 'SessionStart', session_id: SESSION, source, ...(agent ? { agent_id: agent } : {}),
+});
+
+/** The deny's reason, or null when the edit is allowed. */
+function denied(result) {
+  if (result.stdout === '') return null;
+  const output = JSON.parse(result.stdout).hookSpecificOutput;
+  assert.equal(output.permissionDecision, 'deny');
+  return output.permissionDecisionReason;
+}
+
+test('the first edit to a governed file is denied naming each decision, and the retry is allowed', () => {
+  const { root, store } = governedRepo();
+  const first = governsHook({ payload: edit(root, 'src/b.ts'), root, store });
+
+  // Exit 0 with a JSON deny, not exit 2: the deny is what the model reads as "read this
+  // first", where exit 2 reads as a broken hook to route around (ADR-0030 decision 6).
+  assert.equal(first.exitCode, 0);
+  const reason = denied(first);
+  assert.match(reason, /ADR-0001 "Rule 0001" \(adr\/0001-one\.md\)/);
+  assert.match(reason, /ADR-0002 "Rule 0002" \(adr\/0002-two\.md\)/);
+
+  assert.equal(denied(governsHook({ payload: edit(root, 'src/b.ts'), root, store })), null);
+});
+
+test('delivery is per decision: a decision already read is not listed again, a new one is', () => {
+  const { root, store } = governedRepo();
+  governsHook({ payload: edit(root, 'src/a.ts'), root, store }); // delivers ADR-0001 only
+
+  const reason = denied(governsHook({ payload: edit(root, 'src/b.ts'), root, store }));
+  assert.match(reason, /ADR-0002/);
+  assert.doesNotMatch(reason, /ADR-0001/);
+  // Per decision, not per path: the decision read for src/a.ts covers every file it governs.
+  assert.equal(denied(governsHook({ payload: edit(root, 'src/c.ts'), root, store })), null);
+});
+
+test('an ungoverned file, a file outside the repo and a relative path are allowed untouched', () => {
+  const { root, store } = governedRepo();
+  for (const payload of [
+    edit(root, 'lib/x.ts'),
+    { ...edit(root, 'src/a.ts'), tool_input: { file_path: join(tmpdir(), 'src/a.ts') } },
+    { ...edit(root, 'src/a.ts'), tool_input: { file_path: 'src/a.ts' } },
+  ]) {
+    assert.deepEqual(governsHook({ payload, root, store }), { exitCode: 0, stdout: '', stderr: '' });
+  }
+  // Nothing was delivered by any of them, so the real first edit is still denied.
+  assert.notEqual(denied(governsHook({ payload: edit(root, 'src/a.ts'), root, store })), null);
+});
+
+test('a NotebookEdit target is read from notebook_path', () => {
+  const { root, store } = governedRepo();
+  assert.notEqual(denied(governsHook({ payload: edit(root, 'src/n.ipynb', { tool: 'NotebookEdit' }), root, store })), null);
+});
+
+test('a subagent is denied once even after the main thread had the decision delivered', () => {
+  // Its hook sees the parent's session id (measured 2026-12-10). Keyed by session alone,
+  // it would edit past a decision it never read.
+  const { root, store } = governedRepo();
+  governsHook({ payload: edit(root, 'src/a.ts'), root, store });
+
+  assert.notEqual(denied(governsHook({ payload: edit(root, 'src/a.ts', { agent: 'ab034ddcd700ba034' }), root, store })), null);
+  assert.equal(denied(governsHook({ payload: edit(root, 'src/a.ts', { agent: 'ab034ddcd700ba034' }), root, store })), null);
+});
+
+test('compaction re-arms only the context that compacted', () => {
+  const { root, store } = governedRepo();
+  const agent = 'ab034ddcd700ba034';
+  governsHook({ payload: edit(root, 'src/a.ts'), root, store });
+  governsHook({ payload: edit(root, 'src/a.ts', { agent }), root, store });
+
+  assert.deepEqual(governsHook({ payload: compacted(), root, store }), { exitCode: 0, stdout: '', stderr: '' });
+
+  assert.notEqual(denied(governsHook({ payload: edit(root, 'src/a.ts'), root, store })), null);
+  assert.equal(denied(governsHook({ payload: edit(root, 'src/a.ts', { agent }), root, store })), null);
+});
+
+test('a cleared context is re-armed too, and a resumed one is not', () => {
+  const { root, store } = governedRepo();
+  governsHook({ payload: edit(root, 'src/a.ts'), root, store });
+  governsHook({ payload: compacted({ source: 'resume' }), root, store });
+  assert.equal(denied(governsHook({ payload: edit(root, 'src/a.ts'), root, store })), null);
+
+  governsHook({ payload: compacted({ source: 'clear' }), root, store });
+  assert.notEqual(denied(governsHook({ payload: edit(root, 'src/a.ts'), root, store })), null);
+});
+
+test('an unwritable store allows the edit with a non-blocking error, so no deny repeats forever', () => {
+  const { root } = governedRepo();
+  // A regular file where the store directory should be: mkdir under it fails for every
+  // user, root included, which a permission bit would not.
+  const store = join(mkdtempSync(join(tmpdir(), 'hook-store-')), 'not-a-dir');
+  writeFileSync(store, '');
+
+  const result = governsHook({ payload: edit(root, 'src/a.ts'), root, store });
+  assert.equal(result.exitCode, 1, 'exit 1 is the non-blocking error: shown to the operator, edit proceeds');
+  assert.equal(result.stdout, '', 'a deny it cannot record must not be issued');
+  assert.match(result.stderr, /edit allowed without delivering/);
+});
+
+test('an id unsafe as a path segment takes the same allow-with-error path', () => {
+  const { root, store } = governedRepo();
+  for (const payload of [edit(root, 'src/a.ts', { session: '../escape' }), edit(root, 'src/a.ts', { agent: 'a/b' })]) {
+    const result = governsHook({ payload, root, store });
+    assert.equal(result.exitCode, 1);
+    assert.equal(result.stdout, '');
+  }
+});
+
+test('a record id unsafe as a path segment never becomes a marker path', () => {
+  // The decision id comes from a record in the repo, so a cloned repo chooses it. Found by
+  // the adversarial pass: `id: ../pwn` created an empty file outside the context's store.
+  const { root, store } = governedRepo();
+  writeFileSync(join(root, 'adr', '0003-bad.md'), `---\nid: '../pwn'\ntitle: "Bad"\ntype: architecture\n`
+    + `status: accepted\ndate: 2026-12-10\nsupersedes: []\nsuperseded_by: []\ngoverns: [src/**]\n---\n\n## Context\n\nx.\n`);
+  const result = governsHook({ payload: edit(root, 'src/a.ts'), root, store });
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.stdout, '');
+  assert.equal(existsSync(join(store, SESSION, 'pwn')), false, 'nothing written beside the context');
+});
+
+test('a governed file whose name starts with two dots is inside the repo, not outside it', () => {
+  // A string-prefix test read `..env` as a path climbing out of the root and allowed it.
+  const { root, store } = governedRepo();
+  writeFileSync(join(root, 'adr', '0003-dots.md'), `---\nid: '0003'\ntitle: "Dots"\ntype: architecture\n`
+    + `status: accepted\ndate: 2026-12-10\nsupersedes: []\nsuperseded_by: []\ngoverns: [..env]\n---\n\n## Context\n\nx.\n`);
+  assert.match(denied(governsHook({ payload: edit(root, '..env'), root, store })) ?? '', /ADR-0003/);
+});
+
+test('the overflow notice quotes the path, so the command it names runs as written', () => {
+  const many = Array.from({ length: 40 }, (_, i) => ({ id: String(i).padStart(4, '0'), title: 'x'.repeat(60), path: `adr/${i}.md` }));
+  assert.match(denyReason(many, "src/a b's.ts"), /--governing 'src\/a b'\\''s\.ts'`$/);
+});
+
+test('an event the hook is not wired for fails loud', () => {
+  const { root, store } = governedRepo();
+  assert.throws(() => governsHook({ payload: { hook_event_name: 'PostToolUse' }, root, store }), /unexpected hook event/);
+});
+
+test('the deny reason stays within its cap at and past the boundary, and names the rest', () => {
+  // Swept across the boundary for the reason the digest is: an off-by-one in the
+  // accounting only shows when the list lands within a byte of the cap.
+  const decision = (id, titleBytes) => ({ id, title: 'x'.repeat(titleBytes), path: `adr/${id}-d.md` });
+  const fits = Buffer.byteLength(denyReason([decision('0001', 0)], 'src/a.ts'));
+  const exact = REASON_CAP_BYTES - fits;
+
+  const atCap = denyReason([decision('0001', exact)], 'src/a.ts');
+  assert.equal(Buffer.byteLength(atCap), REASON_CAP_BYTES, 'a list that exactly fits is shown whole');
+  assert.doesNotMatch(atCap, /more:/);
+
+  for (let extra = 1; extra <= 40; extra += 1) {
+    const reason = denyReason([decision('0001', 10), decision('0002', exact - 10 + extra)], 'src/a.ts');
+    assert.ok(Buffer.byteLength(reason) <= REASON_CAP_BYTES, `${Buffer.byteLength(reason)} bytes at +${extra}`);
+    assert.match(reason, /ADR-0001/);
+    assert.match(reason, /and 1 more: `node scripts\/lint-docs\.mjs --governing 'src\/a\.ts'`/);
+  }
 });

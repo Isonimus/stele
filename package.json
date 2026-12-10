@@ -21,7 +21,7 @@
   "homepage": "https://github.com/Isonimus/stele#readme",
   "bugs": "https://github.com/Isonimus/stele/issues",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.20"
   },
   "bin": {
     "stele": "scripts/init-method.mjs"
@@ -45,6 +45,8 @@
     "index": "node scripts/build-index.mjs .",
     "changelog": "node scripts/build-changelog.mjs .",
     "immutable": "node scripts/check-immutable.mjs",
+    "governs": "node scripts/check-governs.mjs",
+    "seed": "node scripts/seed-governs.mjs",
     "mutants": "node scripts/check-mutants.mjs",
     "scan": "node scripts/scan-legacy.mjs",
     "migrate": "node scripts/migrate-adrs.mjs",

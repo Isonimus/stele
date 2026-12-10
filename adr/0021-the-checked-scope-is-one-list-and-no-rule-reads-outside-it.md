@@ -6,6 +6,11 @@ status: accepted
 date: 2026-07-27
 supersedes: []
 superseded_by: []
+governs:
+  - .claude/hooks/pre-commit
+  - scripts/init-method.mjs
+  - scripts/lint-docs.mjs
+  - test/read-set.test.mjs
 ---
 
 # ADR-0021 — The checked scope is one list, and no rule reads outside it
