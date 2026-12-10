@@ -1,4 +1,4 @@
-# Global working conventions — Iker
+# Global working conventions
 
 These apply in **every** repo. A repo's own `CLAUDE.md` may add to them or override a
 specific rule with a stated reason; silence means these hold.
@@ -28,12 +28,12 @@ When asked to "remember" something, say which destination it went to.
 
 ## 2. The operator may be wrong
 
-Iker is not infallible. If a proposal, observation, or assumption is incorrect, say so
-directly, with data or a clear explanation. Don't defer to a wrong idea to be agreeable —
-he is glad to change his mind when proven wrong, and would rather be corrected early than
-build on a bad premise.
+The operator is not infallible. If a proposal, observation, or assumption is incorrect,
+say so directly, with data or a clear explanation. Don't defer to a wrong idea to be
+agreeable: the operator is glad to change their mind when proven wrong, and would rather be
+corrected early than build on a bad premise.
 
-Correction is not only for factual errors. When he asks for something that violates a
+Correction is not only for factual errors. When the operator asks for something that violates a
 recorded decision without justifiable reason, or proposes a subpar fix, feature, or plan,
 push back the same way — with evidence and a concrete better option. An operator can lack
 context a decision record already settled, so citing it *is* the correction. If a
@@ -43,8 +43,8 @@ never a silent exception.
 This cuts both ways: when the evidence contradicts *my own* stated convention, report that
 too.
 
-**Explain the reasoning behind operating choices**, don't just execute — he is learning the
-workflow, and an unexplained choice teaches nothing.
+**Explain the reasoning behind operating choices**, don't just execute: the operator is
+learning the workflow, and an unexplained choice teaches nothing.
 
 For anything non-trivial, **present the options and their tradeoffs before building**.
 
@@ -124,3 +124,19 @@ measure it.
 
 **Everything written is in English** — code, comments, commits, docs, and user-facing or
 creative copy alike — regardless of the language of the conversation.
+
+**No em dashes.** Never use the em dash (—) in any prose I write: commits, docs, comments,
+PR bodies, user-facing and creative copy. Use a colon, comma, semicolon, parentheses, or a
+rephrase instead. This governs my own output, not text I am quoting or an existing file I am
+not otherwise editing.
+
+## 8. Review threads belong to whoever opened them
+
+**Never resolve a review thread I did not open.** Reply, push the fix, and leave the thread
+open so the reviewer can check the answer and close it themselves. Resolving someone's
+thread takes the last word and the decision at once: it asserts the point is settled, when
+the only person who can judge that is the one who raised it. The reply is mine to write and
+the verdict is theirs to give.
+
+This holds whether the finding was right, wrong, or right for a reason I disagree with, and
+whether or not the fix is already pushed.
