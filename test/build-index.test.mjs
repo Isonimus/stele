@@ -9,9 +9,14 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 import { renderIndex } from '../scripts/build-index.mjs';
 import { loadDocs } from '../scripts/lint-docs.mjs';
+import { VENDORED } from '../scripts/init-method.mjs';
+
+const GENERATOR = fileURLToPath(new URL('../scripts/build-index.mjs', import.meta.url));
 
 /** A throwaway repo holding just the ADR files under test. */
 function scratch(files) {
@@ -131,4 +136,31 @@ test('an empty corpus renders every section as None, not a crash', () => {
   assert.match(text, /0 decision\(s\)/);
   assert.match(text, /## Architecture\s+_None\._/);
   assert.match(text, /## Supersession\s+_None\._/);
+});
+
+// Every repo /init-method installs into has the generator at its vendored path, but not
+// every one has a package.json: dupin builds with a Makefile, and a header naming
+// `npm run index` told it to run a command it does not have. So the command the index
+// names must be node on a file the installer vendors, and nothing a manifest provides.
+const vendoredPaths = new Set(VENDORED.map(([, to]) => to));
+
+function assertRunnableEverywhere(text, where) {
+  const named = text.match(/run `([^`]+)`|with `([^`]+)`/);
+  assert.ok(named, `${where} names no command`);
+  const command = named[1] ?? named[2];
+  const invocation = command.match(/^node (\S+)$/);
+  assert.ok(invocation, `${where} names \`${command}\`, which needs more than node`);
+  assert.ok(vendoredPaths.has(invocation[1]), `${where} runs ${invocation[1]}, which is not vendored`);
+}
+
+test('the index header names a regenerate command every installed repo can run', () => {
+  assertRunnableEverywhere(render({}), 'the index header');
+});
+
+test('a stale-index failure names a regenerate command every installed repo can run', () => {
+  const root = scratch({});
+  writeFileSync(join(root, 'adr', 'INDEX.md'), '# ADR Index\n\nstale\n');
+  const run = spawnSync(process.execPath, [GENERATOR, '--check', root], { encoding: 'utf8' });
+  assert.equal(run.status, 1, 'a stale index must fail --check');
+  assertRunnableEverywhere(run.stderr, 'the --check failure');
 });
