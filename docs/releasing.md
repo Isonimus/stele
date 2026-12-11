@@ -13,7 +13,8 @@ at all**, and a build tarball had been sitting in version control since 2026-07-
 ```
 1.  npm run lint && npm test          the corpus is green and the suite passes
 2.  npm run index                     regenerate adr/INDEX.md; commit if it moved
-3.  edit package.json                 bump the version
+3.  edit package.json                 bump the version, and the same in
+                                      plugin/.claude-plugin/plugin.json (a test holds them equal)
 4.  commit                            the last commit before the tag
 5.  git tag -a vX.Y.Z -m "…"          on the commit being published (ADR-0026)
 6.  npm run changelog                 regenerate CHANGELOG.md from the new tag
@@ -38,6 +39,13 @@ what the tag says it is.
 0.4.0 those were three commits apart, because work continued after the bump. `npm publish`
 packs the working tree, not the version-bump commit, so a tag left behind on the bump would
 name bytes nobody received. Bump last where you can; tag what ships where you cannot.
+
+**Why the plugin's version moves with the package's.** The plugin is not published to npm;
+consumers fetch it from this repo's default branch, and Claude Code keeps a cached copy until
+the manifest's `version` string changes. A plugin edit merged without a bump therefore never
+reaches a clone that already installed it, and a bump without a release would name a version
+npm does not have. Tying the two to one number, held by `test/plugin.test.mjs`, makes the tag
+the moment both move (ADR-0032).
 
 **Why publish is last and by hand.** `npm publish` cannot be undone: a version number is burned
 even if the release is unpublished within the 72-hour window. Everything reversible happens

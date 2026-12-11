@@ -1,0 +1,12 @@
+{
+  "name": "stele",
+  "description": "The stele method's Claude Code hook layer",
+  "owner": { "name": "Isonimus" },
+  "plugins": [
+    {
+      "name": "stele",
+      "source": "./plugin",
+      "description": "Wires the stele lifecycle hooks to the scripts /init-method vendors into the repo"
+    }
+  ]
+}

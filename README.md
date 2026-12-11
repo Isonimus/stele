@@ -127,7 +127,8 @@ dependency ([ADR-0015](adr/0015-distribution-by-npx-delivered-vendoring.md)):
 npx @isonimus/stele <repo-root>            # dry run: shows what it would do
 npx @isonimus/stele <repo-root> --apply    # install the kit
 npx @isonimus/stele <repo-root> --check    # verify an install is intact
-npx @isonimus/stele <repo-root> --update   # re-sync vendored machinery
+npx @isonimus/stele <repo-root> --update   # dry run: shows what an update would change
+npx @isonimus/stele <repo-root> --update --apply   # re-sync vendored machinery
 ```
 
 `--update` lints the corpus once the new machinery is in place and reports anything the
@@ -328,6 +329,42 @@ are graded by what can actually be mechanised
 
 The dividing line is the whole point: **a rule is enforced, legacy-tolerated, or explicitly
 declared uncheckable — never silently trusted.**
+
+---
+
+## The Claude Code hook layer (opt-in)
+
+The checks above run at commit time. With Claude Code, three hooks move part of them earlier
+and load what nothing else opens
+([ADR-0027](adr/0027-the-claude-lifecycle-hook-is-a-fast-path-over-the-git-hook.md)):
+
+- after an edit inside the checked scope, the same linter runs again and its errors reach the
+  model in that turn;
+- at session start, the first line of each open `LEDGER.md` item is injected, under a byte
+  budget;
+- before the first edit to a file an in-force ADR `governs:`, the edit is denied once, naming
+  the decisions to read; the retry passes
+  ([ADR-0030](adr/0030-decisions-arrive-at-the-point-of-change.md)).
+
+None of them enforces anything: a repo without the layer is held to exactly the same rules by
+the git hook and CI. The layer ships as a Claude Code plugin, and it is opt-in per clone. To use
+it, run these in the repo:
+
+```
+claude plugin marketplace add Isonimus/stele
+claude plugin install stele@stele --scope project
+```
+
+The install records the plugin in `.claude/settings.json`; commit that so the repo says it
+uses the layer, and each teammate runs the second command in their own clone. Restart the
+session afterwards, since plugins load at startup.
+
+The plugin carries only the wiring. The hook scripts are vendored into `.claude/hooks/` by
+`/init-method` with the linter they import, so the layer grades edits with the same linter
+the commit hook uses, and `--check` sees an edited script
+([ADR-0032](adr/0032-the-hook-layer-ships-as-a-plugin-and-commands-stay-vendored.md)). A
+repo missing a script, because it never installed the method or is behind the plugin, gets a
+visible hook error naming `/init-method`, never a layer that went quiet.
 
 ---
 
