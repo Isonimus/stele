@@ -183,6 +183,34 @@ test('--update restores a drifted copy and touches nothing else', () => {
   assert.equal(readFileSync(join(target, 'CLAUDE.md'), 'utf8'), '# edited since install\n');
 });
 
+// --update replaces the index generator, so a release that changes the generator's output
+// stales every installed index at once; left alone, the hook then blocks the next commit.
+// Seen 2026-12-11 updating dupin to 0.5.0.
+test('--update regenerates an index the new generator would write differently', () => {
+  const { target } = scratchRepo();
+  run({ target, apply: true });
+  const index = join(target, 'adr', 'INDEX.md');
+  const current = readFileSync(index, 'utf8');
+  writeFileSync(index, current.replace('node scripts/build-index.mjs', 'npm run index'));
+
+  const dryRun = run({ target, mode: 'update' });
+  assert.deepEqual(statuses(dryRun.actions, join('adr', 'INDEX.md')), ['would']);
+  assert.notEqual(readFileSync(index, 'utf8'), current, 'a dry run wrote the index');
+
+  run({ target, mode: 'update', apply: true });
+  assert.equal(readFileSync(index, 'utf8'), current);
+  assert.deepEqual(statuses(run({ target, mode: 'check' }).actions, join('adr', 'INDEX.md')), ['ok']);
+});
+
+test('--update rebuilds the index of a repo whose adr directory is gone', () => {
+  const { target } = scratchRepo();
+  run({ target, apply: true });
+  rmSync(join(target, 'adr'), { recursive: true });
+
+  run({ target, mode: 'update', apply: true });
+  assert.deepEqual(statuses(run({ target, mode: 'check' }).actions, join('adr', 'INDEX.md')), ['ok']);
+});
+
 test('--apply vendors every slash command the toolkit ships', () => {
   const { target } = scratchRepo();
   run({ target,apply: true });
