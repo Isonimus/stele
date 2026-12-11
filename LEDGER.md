@@ -45,49 +45,11 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   floor that hides a genuine fourth. That needs R9 to parse the marker and suppress the
   corrected id for that document, plus fixtures and a mutant. Until it ships the floor is 3,
   and `/audit` cannot tell a new warning from a standing one (ADR-0009, ADR-0019).
-- [feature] Build the Claude Code hook layer whose boundary ADR-0027 fixes: a `PostToolUse`
-  script re-running the linter on `Edit|Write` inside the checked scope (stderr, exit 2), a
-  `SessionStart` digest under a ~1k-token cap, and an opt-in installer step that merges into
-  `hooks.<Event>[]` idempotently and refuses unparseable JSON. The measurement the ADR made a
-  precondition **is done** (2026-09-09, three `claude -p` runs against scratch repos, client
-  2.1.236) and the mechanism holds, so the design stands and the build can start:
-  - A project-scope `PostToolUse` entry fires *beside* the user-scope one, and both matchers
-    match the same call: a repo declaring `Edit|Write` and `*` logged two firings per `Write`
-    and per `Edit`. A `SessionStart` run showed two `hook_started` events where the project
-    declared one and the operator's user settings declared one, against a control run that
-    declared none and showed exactly one. Nothing displaces anything, so ADR-0008's
-    fight-for-the-slot problem does not arise for a JSON key — only the *file* is contested.
-  - Exit-2 stderr does reach the model, as a transcript `attachment` of type
-    `hook_blocking_error` carrying the text verbatim under `hookName: "PostToolUse:Write"`.
-  - `SessionStart` stdout is injected, and re-fires on resume (`source: "resume"`) re-injecting
-    the whole payload — which is what makes ADR-0027's token cap a cap on a *recurring* cost.
-  - **New fact the ADR does not contain, and the sharpest reason for its boundary:** that
-    feedback is advisory, not a gate. The tool result stays `is_error: false` and the write
-    stands; whether anything follows is the model's judgement. Given a legitimate check
-    (a missing required frontmatter key) the model complied silently and the re-run went
-    green — the fast path works. Given a demand that conflicted with the user's instruction it
-    refused, reasoning in the open: *"This appears to be a test hook that's trying to get me to
-    violate the user's explicit instruction."* Correct behaviour, and exactly why an invariant
-    cannot live here: ADR-0027 argued that from client-agnosticism, and in-client discretion is
-    the second, independent reason.
-  - Testability constraint for the build: `PostToolUse` hook activity is **invisible** to
-    `--output-format stream-json` (only `SessionStart` surfaces there), so a test asserts on the
-    hook script's own side effects or reads the session transcript, never on the stream.
-  - Built 2026-09-09: `.claude/hooks/post-tool-lint.mjs` (asks the linter's own `inReadScope`
-    rather than restating the list) and `.claude/hooks/session-digest.mjs` (1,869 bytes / ~470
-    tokens against a 4,000-byte cap, where the whole ledger is 15,691). Wired for this repo in
-    `.claude/settings.json` on 2026-09-10 and verified live — both `SessionStart` entries fire,
-    the operator's and this repo's, and the digest reaches the session. An adversarial pass
-    (ADR-0017) found and fixed two defects in them first: the cap hid the edit's own error on a
-    corpus deeper than ten errors, and the digest dropped an item that fitted and then blamed
-    the budget for it.
-  - **What is left is the delivery half**, settled 2026-12-10 by ADR-0032 after a measured
-    plugin probe: build the plugin (manifests, `hooks/hooks.json`, the shim) with this repo as
-    its own marketplace, vendor `.claude/hooks/*.mjs` through `/init-method`, have it report
-    the install commands rather than run them, decide whether this repo keeps its own
-    `.claude/settings.json` wiring beside the plugin, and verify live that plugin hooks fire in
-    the VS Code extension and what folder trust offers. Build it as a slice (ADR-0027,
-    ADR-0032).
+- [deferred] What a teammate's clone shows when its committed `.claude/settings.json`
+  enables the stele plugin but the clone has not installed it, after trusting the folder:
+  the docs describe an "isn't installed here" state and no install prompt, and slice 0033
+  installed by command, so it was never seen. Measure it in a fresh clone and say in the
+  README what the teammate does (ADR-0032).
 - [feature] Decisions that arrive at the point of change: a `governs:` frontmatter field of
   path globs, a generated reverse index (path to the in-force decisions governing it), and a
   lifecycle hook that injects their ids and titles when the agent is about to edit a governed
@@ -128,7 +90,9 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   measuring that the session id survives compaction and that a subagent's hook sees its
   parent's session id, so delivery is keyed per context; built 2026-12-10, with a live probe
   of the deny recorded under the slice's As built. (4) Pilot it in boxel, replaying the
-  `boxel:ADR-0224` change with injection on as the Definition of Done. Backfill is
+  `boxel:ADR-0224` change with injection on as the Definition of Done. Since slice 0033
+  boxel needs the release that vendors the hook scripts, `--update --apply`, and the plugin
+  installed in its clone. Backfill is
   incremental: new decisions plus the most cited old ones, with files governed by nothing
   reported, not failed (ADR-0027, ADR-0012).
   **Step 1, measured** (client 2.1.236, `claude-sonnet-5`, `claude -p` in a scratch repo
@@ -183,9 +147,10 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   lifecycle layer (the `PostToolUse` lint, the `SessionStart` digest and, since slice 0031,
   the `governs:` delivery hook), the architectural `type:` set from the survey item above,
   and the `pre-commit` framework composition it already detects (ADR-0008). Raised
-  2026-12-10. Delivery is settled (ADR-0032: the opt-in is installing the plugin), but the
-  plugin is not built, so the walkthrough still has nothing to point at; build it as its own
-  slice after the hook layer's delivery slice (ADR-0027, ADR-0030, ADR-0032).
+  2026-12-10. Unblocked by slice 0033: the opt-in is installing the plugin (ADR-0032), and
+  the installer already prints the two commands, so the walkthrough asks whether to run them
+  and says the session must restart. Build it as its own slice (ADR-0027, ADR-0030,
+  ADR-0032).
 - [audit] 4 boxel ADRs are `type: batch` by title (`0061, 0070, 0074, 0106`); roughly 8
   more are batches by *content* under ordinary titles, left as `slice` because no textual
   signal separates them — the same absence that motivates ADR-0002. Decide whether batch is

@@ -26,14 +26,27 @@ const TOOLKIT = dirname(dirname(fileURLToPath(import.meta.url)));
  *  rather than symlinks, because a symlink into this checkout resolves on one machine
  *  only. These must stay byte-identical — a locally edited linter is a silently
  *  different linter, so `--check` calls any difference a problem. */
-const VENDORED = [
+export const VENDORED = [
   ['scripts/lint-docs.mjs', 'scripts/lint-docs.mjs'],
   ['scripts/build-index.mjs', 'scripts/build-index.mjs'],
   ['scripts/check-immutable.mjs', 'scripts/check-immutable.mjs'],
   ['scripts/check-governs.mjs', 'scripts/check-governs.mjs'],
   ['scripts/seed-governs.mjs', 'scripts/seed-governs.mjs'],
   ['.claude/hooks/pre-commit', '.claude/hooks/pre-commit'],
+  // The lifecycle layer's scripts. The plugin carries only the wiring and runs these from
+  // the repo, so a script and the linter it imports always come from one release, and an
+  // edit to either is drift `--check` can see (stele:ADR-0032).
+  ['.claude/hooks/post-tool-lint.mjs', '.claude/hooks/post-tool-lint.mjs'],
+  ['.claude/hooks/pre-edit-governs.mjs', '.claude/hooks/pre-edit-governs.mjs'],
+  ['.claude/hooks/session-digest.mjs', '.claude/hooks/session-digest.mjs'],
 ];
+
+/** Where the plugin that wires the lifecycle layer is published, and its install id. The
+ *  installer prints these and runs neither: installing changes the operator's own plugin
+ *  state, and writes `.claude/settings.json` itself, so a repo install must not
+ *  (stele:ADR-0032). */
+const PLUGIN_MARKETPLACE = 'Isonimus/stele';
+export const PLUGIN_ID = 'stele@stele';
 
 const COMMANDS_DIR = '.claude/commands';
 
@@ -363,6 +376,14 @@ function vendorAdaptable({ target, toolkit, apply, update, force, report }) {
   }
 }
 
+/** The lifecycle layer is opt-in per clone (stele:ADR-0027, stele:ADR-0032), so the install
+ *  names the two commands rather than running them. */
+function offerLifecycleLayer({ target, report }) {
+  report('opt-in', target, 'the Claude Code hook layer ships as a plugin; to use it in this clone run '
+    + `\`claude plugin marketplace add ${PLUGIN_MARKETPLACE}\` then `
+    + `\`claude plugin install ${PLUGIN_ID} --scope project\``);
+}
+
 function scaffold({ target, toolkit, apply, report }) {
   const adr = join(target, 'adr');
   if (!existsSync(adr)) {
@@ -591,12 +612,14 @@ export function initMethod({ target, toolkit = TOOLKIT, mode = 'install', apply 
     vendorAdaptable({ target, toolkit, apply, update: true, force, report });
     staleComposition({ target, report });
     if (apply) lintAfterUpdate({ target, report });
+    offerLifecycleLayer({ target, report });
   } else {
     scaffold({ target, toolkit, apply, report });
     vendor({ target, toolkit, apply, report });
     vendorAdaptable({ target, toolkit, apply, update: false, force: false, report });
     buildIndex({ target, apply, report });
     installHook({ target, apply, report });
+    offerLifecycleLayer({ target, report });
   }
 
   return { actions, problems: actions.filter((a) => a.status === 'problem').length };

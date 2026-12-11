@@ -135,6 +135,39 @@ test('--check fails on a removed hook and on a drifted copy', () => {
   assert.ok(actions.some((a) => a.status === 'problem' && /drifted from the toolkit/.test(a.message)));
 });
 
+// --- the hook layer (stele:ADR-0032) ------------------------------------------
+
+const HOOK_SCRIPTS = ['post-tool-lint.mjs', 'pre-edit-governs.mjs', 'session-digest.mjs'];
+
+test('--apply vendors the scripts the plugin runs, and --check calls an edited one a problem', () => {
+  const { target } = scratchRepo();
+  run({ target, apply: true });
+
+  for (const name of HOOK_SCRIPTS) {
+    assert.equal(
+      readFileSync(join(target, '.claude', 'hooks', name), 'utf8'),
+      readFileSync(join(TOOLKIT, '.claude', 'hooks', name), 'utf8'),
+      name,
+    );
+  }
+  appendFileSync(join(target, '.claude', 'hooks', 'pre-edit-governs.mjs'), '\n// local edit\n');
+  const { actions } = run({ target, mode: 'check' });
+  assert.deepEqual(statuses(actions, 'pre-edit-governs.mjs'), ['problem']);
+});
+
+test('the install offers the plugin and writes no settings, since installing it writes them', () => {
+  const { target } = scratchRepo();
+  const install = run({ target, apply: true });
+  const update = run({ target, mode: 'update', apply: true });
+
+  assert.equal(existsSync(join(target, '.claude', 'settings.json')), false);
+  for (const { actions } of [install, update]) {
+    const offer = actions.filter((a) => a.status === 'opt-in').map((a) => a.message).join('\n');
+    assert.match(offer, /claude plugin marketplace add Isonimus\/stele/);
+    assert.match(offer, /claude plugin install stele@stele --scope project/);
+  }
+});
+
 test('--update restores a drifted copy and touches nothing else', () => {
   const { target } = scratchRepo();
   run({ target,apply: true });

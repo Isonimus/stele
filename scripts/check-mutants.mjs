@@ -61,6 +61,10 @@ const GOVERNS = 'scripts/check-governs.mjs';
  *  is seeded with, since a wrong seed governs files the decision never touched. */
 const SEED = 'scripts/seed-governs.mjs';
 
+/** The plugin's shim (ADR-0032 decision 2): each entry reverses what it may do with a hook
+ *  name, since it runs whatever the name resolves to and owns the exit code the client sees. */
+const SHIM = 'plugin/hooks/run.mjs';
+
 /**
  * The curated mutant list. Each entry names one behaviour and the smallest edit that
  * reverses it.
@@ -338,6 +342,18 @@ export const MUTANTS = [
     find: 'while (cursor < now.length && now[cursor] !== was[i]) cursor++;',
     replace: 'while (cursor < now.length && now[cursor] != was[i]) cursor++;',
     equivalent: 'both operands are strings, so != and !== are the same comparison',
+  },
+  {
+    label: 'plugin shim: exit 0 when the vendored script is missing',
+    file: SHIM,
+    find: "+ 'run /init-method (or `npx @isonimus/stele . --update --apply`) to vendor it\\n');\n    return NON_BLOCKING_ERROR;",
+    replace: "+ 'run /init-method (or `npx @isonimus/stele . --update --apply`) to vendor it\\n');\n    return 0;",
+  },
+  {
+    label: 'plugin shim: run any name, including one that climbs out of .claude/hooks',
+    file: SHIM,
+    find: "if (!HOOK_NAME.test(name ?? '')) {",
+    replace: "if (name === undefined) {",
   },
 ];
 

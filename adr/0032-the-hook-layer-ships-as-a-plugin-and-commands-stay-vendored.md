@@ -6,6 +6,12 @@ status: accepted
 date: 2026-12-10
 supersedes: []
 superseded_by: []
+governs:
+  - .claude-plugin/marketplace.json
+  - plugin/.claude-plugin/plugin.json
+  - plugin/**
+  - scripts/init-method.mjs
+  - test/plugin.test.mjs
 ---
 
 # ADR-0032: The hook wiring is a plugin; everything it runs stays vendored
