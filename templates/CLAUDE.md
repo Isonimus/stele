@@ -53,8 +53,13 @@ in this repo, that decision is a new or superseding ADR.
 
 `node scripts/lint-docs.mjs` runs from a pre-commit hook and in CI. The hook checks the
 **commit**, not the working tree, so a fix you forgot to stage cannot green a red commit
-(stele:ADR-0018); alongside the linter it verifies that `adr/INDEX.md` matches the corpus and
-that immutable bodies have only gained lines (stele:ADR-0019).
+(stele:ADR-0018); alongside the linter it verifies that `adr/INDEX.md` matches the corpus,
+that immutable bodies have only gained lines (stele:ADR-0019), and that every `governs:` glob
+of an in-force decision still matches a tracked file (stele:ADR-0030).
+
+A decision's `governs:` field lists the files it governs, as root-relative globs, so an edit to
+one of them is told to read the decision first (stele:ADR-0030). `/adr` explains the syntax;
+`/audit` lists the in-force decisions that govern nothing.
 
 A citation is bare (`ADR-NNNN`) only when it means *this* repo, and qualified
 (`<repo>:ADR-NNNN`) otherwise (stele:ADR-0009). The linter resolves citations in `LEDGER.md`,

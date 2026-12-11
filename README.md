@@ -224,6 +224,8 @@ npm test           # the regression suite (every rule has a fixture)
 Decision / Consequences, cite measured numbers where a question has a measurable answer, and
 commit. Never edit it afterward. Its frontmatter may carry `governs:`, a list of globs for
 the files the decision governs, so an edit to one of them is told to read it first (ADR-0030).
+Globs are relative to the repo root, one per line, `*` within a directory and `**` across
+them; write alternatives as separate entries, since braces and commas are refused (R16).
 `/wrap-up` proposes that list from the files staged with the record; widen it to globs or trim
 it before you commit.
 
@@ -294,6 +296,14 @@ are graded by what can actually be mechanised
    the staged tree — so a rule cannot pass in CI and do nothing in the hook, and a link
    check cannot depend on where it ran
    ([ADR-0021](adr/0021-the-checked-scope-is-one-list-and-no-rule-reads-outside-it.md)).
+
+   Three more checks need a git tree rather than one directory, so the hook runs them beside
+   the linter: `adr/INDEX.md` matches what the generator would write, immutable bodies only
+   gained lines ([ADR-0019](adr/0019-immutable-bodies-may-gain-lines-never-lose-them.md)), and
+   every `governs:` glob of an in-force decision still matches a tracked file. A glob that
+   matches nothing would deliver its decision to no edit, without a sound, so a rename that
+   orphans one fails the commit until the glob follows it
+   ([ADR-0030](adr/0030-decisions-arrive-at-the-point-of-change.md)).
 2. **Legacy-aware (warning, not error).** Bare prose cross-references (R9) and slice-section
    rules on documents that predate them warn instead of failing, so a repo's history never
    blocks its next commit — while *new* work is held to the full bar.

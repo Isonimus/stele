@@ -57,9 +57,10 @@ runs are vendored in `.claude/hooks/`, so changing a hook means changing the scr
 is enforced exactly as one with it on.
 
 `node scripts/lint-docs.mjs` checks sixteen rules and runs from a pre-commit hook and CI. The
-hook checks the **commit**, not the working tree (ADR-0018), and runs two checks the linter
-cannot: the generated index matches the corpus, and immutable bodies only ever gained lines
-(`scripts/check-immutable.mjs`, ADR-0019).
+hook checks the **commit**, not the working tree (ADR-0018), and runs three checks the linter
+cannot: the generated index matches the corpus, immutable bodies only ever gained lines
+(`scripts/check-immutable.mjs`, ADR-0019), and every `governs:` glob of an in-force decision
+still matches a tracked file (`scripts/check-governs.mjs`, ADR-0030).
 `/init-method` installs both into a target repo (ADR-0006) — and refuses to install the
 hook while the linter is red, because a hook on a red corpus blocks every commit.
 `--update` cannot refuse (the old linter is already gone) so it lints and reports instead.
