@@ -1,6 +1,6 @@
 {
   "name": "stele",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Wires the stele lifecycle hooks to the scripts /init-method vendors into the repo",
   "author": {
     "name": "Isonimus"

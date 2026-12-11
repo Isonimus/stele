@@ -1,6 +1,6 @@
 {
   "name": "@isonimus/stele",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "description": "A zero-dependency workflow that keeps a codebase's decisions, work, and definition of done honest and enforced by a git hook and CI, not by anyone remembering to.",
   "keywords": [
