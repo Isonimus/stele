@@ -110,3 +110,62 @@ name check. Both reverse a decision ADR-0032 makes.
   under As built: digest once, deny then retry on a governed file, no double firing.
 
 ## As built
+
+Shipped in one build commit on top of this slice, as designed: the marketplace and plugin
+(`.claude-plugin/marketplace.json`, `plugin/.claude-plugin/plugin.json`,
+`plugin/hooks/hooks.json`, the 52-line `plugin/hooks/run.mjs`), the three hook scripts added
+to the installer's `VENDORED` set, an `opt-in` report from `--apply` and `--update` naming
+the two install commands, this repo's `.claude/settings.json` reduced to the plugin
+enablement, and the live docs. ADR-0032 gained its `governs:` list; `plugin/**` does not enter
+the `.claude-plugin` directory, so the manifest is listed by name.
+
+**Definition of Done, scenario by scenario.**
+
+- *Install.* `test/init-method.test.mjs`: the three scripts arrive byte-identical, an edited
+  one is a `--check` problem, no settings file is written, and both `--apply` and `--update`
+  print the install commands.
+- *Pass-through, missing script, bad name.* `test/plugin.test.mjs`: a deny's JSON on stdout,
+  stderr and exit 2 survive the shim unchanged; a missing script exits 1 naming the path and
+  `/init-method`; `../hooks/echo`, `echo.mjs`, `''` and `Echo` run nothing; an unset
+  `CLAUDE_PROJECT_DIR` throws without blaming the install.
+- *Plugin and installer agree.* The same file holds every `hooks.json` name to a vendored
+  script, the plugin version to the package version, and the printed install id to the
+  marketplace and plugin names.
+- *Live, VS Code extension* (client 2.1.236, 2026-12-11; plugin 0.5.0 installed at project
+  scope from `Isonimus/stele#feat/plugin-delivery`, session restarted): the ledger digest
+  arrived once, as `SessionStart:resume`; the first `Edit` to `plugin/hooks/run.mjs` was
+  denied naming ADR-0032, and the retry after reading it passed, with the marker under the
+  session's `main` context; a ledger line citing a nonexistent ADR drew one `PostToolUse`
+  report, R8 through exit 2, from the cached shim. A headless session the day before showed
+  two `SessionStart` hooks, the operator's own and the digest at 2,576 bytes, so nothing
+  doubled once the settings wiring was gone. `claude plugin install` left the committed
+  `.claude/settings.json` byte-identical, because it was written in the format the install
+  produces.
+
+**Deviations.** The branch merged `main` after the 0.5.0 release so the version test could
+hold the plugin at the package's version; without it the test failed on 0.4.2 against 0.5.0,
+which is the failure it exists to catch. The README's quickstart said `--update` re-syncs;
+it is a dry run without `--apply`, measured in a scratch repo, and was corrected here.
+
+**Adversarial pass** (ADR-0017, Sonnet, correctness brief, diff plus `CLAUDE.md` and the
+index): no behaviour defect on Linux or macOS. One accepted: the missing-script message used
+`join`, so it would show backslashes on Windows; it now names the path with `/`, and no test
+on Linux can fail before that fix. One rejected and written at the site: a crashed hook exits
+1 rather than denying, because a hook that holds edits on its own failure can hold them
+forever (ADR-0030).
+
+**Mutants.** 43 to 45: the shim returning 0 on a missing script, and the shim dropping its
+name check. Both killed.
+
+**Carried from the closed ledger item** (the hook layer's build, measured 2026-09-09 on the
+same client): a project hook fires beside a user-scope one and displaces nothing; exit-2
+stderr reaches the model as a `hook_blocking_error` attachment, and is advisory, since the
+write stands and the model chose to comply with a real check and to refuse a demand that
+conflicted with the user, which is the in-client reason ADR-0027 keeps invariants out of the
+layer; `SessionStart` re-fires on resume with its whole payload, so the digest cap is a cap on
+a recurring cost; `PostToolUse` activity is invisible to `--output-format stream-json`, so
+tests assert on a hook's own effects. The scripts were built then; this slice delivered them.
+
+**Not measured.** What a teammate's clone offers when the committed settings enable a plugin
+that is not installed there, after folder trust; the probe installed by command. It stays in
+the ledger.
