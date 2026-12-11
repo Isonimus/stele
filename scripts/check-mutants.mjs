@@ -151,6 +151,12 @@ export const MUTANTS = [
     replace: "return digest(targetText) === recordedDigest ? 'adapted' : 'stale';",
   },
   {
+    label: 'update: leave the index as the replaced generator wrote it',
+    file: INIT,
+    find: 'buildIndex({ target, apply, report });\n    staleComposition',
+    replace: 'staleComposition',
+  },
+  {
     label: 'classifyComposition: accept a block that reads the working tree as current',
     file: INIT,
     find: "return config.includes(FRAMEWORK_HOOK_ENTRY) ? 'current' : 'working-tree';",

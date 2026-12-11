@@ -134,7 +134,9 @@ npx @isonimus/stele <repo-root> --update --apply   # re-sync vendored machinery
 `--update` lints the corpus once the new machinery is in place and reports anything the
 updated linter calls red. A release that adds a rule can turn a green repo red behind a
 hook that is already installed, and the failure otherwise shows up as an unexplained
-blocked commit some time later (ADR-0021).
+blocked commit some time later (ADR-0021). For the same reason it regenerates
+`adr/INDEX.md`: the hook compares the index against the generator the update just replaced,
+so a release that changes the generator's output would otherwise block the next commit.
 
 It also **keeps any slash command this repo adapted**. `.claude/.stele-vendored.json`
 records what the toolkit last handed over, which is what lets an update tell a stale copy

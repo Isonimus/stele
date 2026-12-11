@@ -122,7 +122,9 @@ node scripts/init-method.mjs <target> --update --apply
 `--update` re-copies the vendored scripts and the hook unconditionally — a locally edited
 linter is a defect, not an adaptation (stele:ADR-0006). Commands are gentler
 (stele:ADR-0023): anything this repo has **not** touched takes the toolkit's version,
-anything it **has** touched is kept and reported.
+anything it **has** touched is kept and reported. It also regenerates `adr/INDEX.md`, because
+the hook checks the index against the generator the update just replaced; commit the
+regenerated index with the updated machinery.
 
 `.claude/.stele-vendored.json` is what makes that distinction possible — it records what
 the toolkit last wrote, so a stale copy and a deliberate edit stop being the same

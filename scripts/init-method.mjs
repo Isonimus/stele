@@ -413,6 +413,9 @@ function buildIndex({ target, apply, report }) {
   const wanted = renderIndex(docs);
   if (existsSync(path) && read(path) === wanted) return report('ok', path, 'current');
   if (!apply) return report('would', path, 'generate index');
+  // An install scaffolds adr/ before this runs; an update of a repo that has since deleted it
+  // does not, and an empty index is what an install would have written there.
+  mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, wanted);
   report('wrote', path, `generated — ${docs.length} decision(s)`);
 }
@@ -610,6 +613,9 @@ export function initMethod({ target, toolkit = TOOLKIT, mode = 'install', apply 
   } else if (mode === 'update') {
     vendor({ target, toolkit, apply, report });
     vendorAdaptable({ target, toolkit, apply, update: true, force, report });
+    // The generator was just replaced, and the hook compares the index against it: an update
+    // that changes its output and leaves the index alone blocks the repo's next commit.
+    buildIndex({ target, apply, report });
     staleComposition({ target, report });
     if (apply) lintAfterUpdate({ target, report });
     offerLifecycleLayer({ target, report });
