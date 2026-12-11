@@ -186,6 +186,20 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   in a repo that declined a manifest — so this is a citation-rule decision, not a harness one.
   Do not fold it into the R11 item below: that one is a trap for a file that does not exist
   yet, this one is unenforced today (ADR-0009, ADR-0020).
+- [bug] The generated index's header tells every repo to regenerate with `npm run index`,
+  which is wrong in a repo with no `package.json`. dupin (C++/PlatformIO, a `Makefile`) had
+  edited its vendored `build-index.mjs` to say `make index`; `--update` overwrites machinery
+  unconditionally (ADR-0023 decision 2), so every update reverts the edit and leaves the index
+  stale, and the hook blocks the next commit until the operator regenerates. Measured
+  2026-12-11 on a throwaway clone during the 0.5.0 rollout. Two parts: the header has no
+  manifest-free form, the same class as the R11 and `repoName()` items, and `--update` never
+  regenerates the index after replacing its generator, so any change to the generator's
+  output stales every installed index at once (ADR-0006, ADR-0023).
+- [bug] esp32-adv-libs and scrum_master pin Node 20 in CI, below the `>=22.20` that 0.5.0
+  declares, so their first CI run after an update runs the method on an engine it does not
+  support. Raise their CI's Node before updating them. Found 2026-12-11 by a read-only
+  `--check` sweep of the 28 installed repos; nothing in an install compares a repo's CI
+  engine with the method's `engines`, which is worth a check of its own (ADR-0006, ADR-0030).
 - [bug] R11 (`harnessWiring`) enforces nothing in a repo with no `package.json` — it returns
   early on the missing manifest, so an unwired `*-verify.mjs` sitting in `scripts/` reports
   green. The ADR-0021 shape again: the rule shipped, the file it reads was never there.
@@ -296,6 +310,10 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   file shrinks to identity and routing and cedes the bar to the method, or stays whole and
   the two are knowingly parallel. Neither is checkable, so whichever is chosen gets written
   down (ADR-0024, ADR-0005).
+  First real case 2026-12-11: the 0.5.0 update vendored `docs/quality-bar.md` into boxel,
+  whose `CLAUDE.md` still placed the bar in the global file with "no sync path". The
+  operator chose the shipped bar there and boxel's `CLAUDE.md` now cites it; every install
+  older than ADR-0024 carries the same contradiction until its update.
 - [deferred] Three of this repo's own reinventions predate the rule that now governs them and
   do not satisfy it: the doc linter (`adr-tools`, `log4brains`), the index generator, and the
   vendor/update mechanism (a package manager). ADR-0022 satisfies the rule for the mutation
