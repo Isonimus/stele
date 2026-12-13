@@ -145,6 +145,14 @@ taking a fix meant discarding every adaptation
 ([ADR-0023](adr/0023-vendored-commands-and-what-an-update-may-overwrite.md)).
 Commit that file. `--update --force` discards adaptations, and has to be typed.
 
+It does **not** keep an edited hook or vendored script: those are machinery, overwritten every
+time, and `--check` reports the drift beforehand. A check of the repo's own that was added to
+the hook belongs in `scripts/pre-commit-local.sh`, which the hook runs from the commit and the
+update never touches
+([ADR-0034](adr/0034-the-vendored-hook-runs-a-repo-owned-local-check.md)). Move it there
+before updating, because the dry run does not yet say the hook it would overwrite had local
+edits.
+
 From a clone of this repo, the same entry point runs directly:
 
 ```
