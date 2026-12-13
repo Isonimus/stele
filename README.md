@@ -304,6 +304,12 @@ are graded by what can actually be mechanised
    matches nothing would deliver its decision to no edit, without a sound, so a rename that
    orphans one fails the commit until the glob follows it
    ([ADR-0030](adr/0030-decisions-arrive-at-the-point-of-change.md)).
+
+   A repo's own commit-time check goes in `scripts/pre-commit-local.sh`, never in the hook,
+   which is vendored and overwritten by `--update`. The hook runs the committed copy last,
+   with `sh`, passing the tree to grade and the directory holding the committed `scripts/`;
+   a non-zero exit blocks the commit
+   ([ADR-0034](adr/0034-the-vendored-hook-runs-a-repo-owned-local-check.md)).
 2. **Legacy-aware (warning, not error).** Bare prose cross-references (R9) and slice-section
    rules on documents that predate them warn instead of failing, so a repo's history never
    blocks its next commit — while *new* work is held to the full bar.

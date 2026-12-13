@@ -8,7 +8,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, symlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -196,6 +196,75 @@ test('a commit that drops the vendored checker is refused, not silently unchecke
   assert.equal(result.ok, false, 'no checker in the commit must fail loud, never fall back');
   assert.match(result.output, /not in the commit/);
   assert.ok(existsSync(join(target, 'scripts', 'lint-docs.mjs')), 'the working copy is untouched');
+});
+
+// --- the repo's own local check (ADR-0034) ------------------------------------
+
+const LOCAL_CHECK = join('scripts', 'pre-commit-local.sh');
+
+test("a repo's committed local check that fails blocks the commit, even when the working copy passes", () => {
+  // The regression: before ADR-0034 the hook never ran a repo check, so a repo that needed
+  // one edited the vendored hook and every `--update` deleted it (esp32-wifi-sapper, 0.6.0).
+  // The working copy is rewritten to pass after staging, so this also pins that the
+  // committed copy runs (ADR-0018).
+  const target = installedRepo();
+  writeFileSync(join(target, LOCAL_CHECK), 'echo "local: refusing this commit" >&2\nexit 1\n');
+  git(target, 'add', LOCAL_CHECK);
+  writeFileSync(join(target, LOCAL_CHECK), 'exit 0\n');
+
+  const result = tryCommit(target, 'adds a failing local check');
+
+  assert.equal(result.ok, false, 'a failing local check must block the commit');
+  assert.match(result.output, /local: refusing this commit/);
+});
+
+test('a local check on disk but not in the commit does not run', () => {
+  const target = installedRepo();
+  writeFileSync(join(target, LOCAL_CHECK), 'exit 1\n');
+  writeFileSync(join(target, 'notes.txt'), 'x\n');
+  git(target, 'add', 'notes.txt');
+
+  const result = tryCommit(target, 'commits without the local check');
+
+  assert.ok(result.ok, `an unstaged local check is not part of the commit:\n${result.output}`);
+});
+
+test('a committed local check that is a symlink out of the extraction is refused, not skipped', () => {
+  // Found by the adversarial pass on ADR-0034: the extraction holds scripts/ only, so a
+  // symlink to ../tools/check.sh dangles there, `[ -f ]` read false, and the hook passed the
+  // commit with no word, which is the silent skip ADR-0034 placed the file to avoid.
+  const target = installedRepo();
+  mkdirSync(join(target, 'tools'));
+  writeFileSync(join(target, 'tools', 'check.sh'), 'exit 1\n');
+  symlinkSync(join('..', 'tools', 'check.sh'), join(target, LOCAL_CHECK));
+  git(target, 'add', '-A');
+
+  const result = tryCommit(target, 'adds a local check through a symlink');
+
+  assert.equal(result.ok, false, 'a local check the hook cannot run must fail loud');
+});
+
+test('the local check is handed the commit tree and the extracted read scope', () => {
+  // The interface ADR-0034 fixes: $1 is the tree to grade, $2 holds the committed copies of
+  // scripts/. Staged content carries the forbidden token and the working copy does not, so
+  // a check reading the working tree would pass a commit that must be refused.
+  const target = installedRepo();
+  writeFileSync(join(target, LOCAL_CHECK), [
+    '[ -f "$2/scripts/lint-docs.mjs" ] || { echo "local: no extraction in \\$2" >&2; exit 1; }',
+    'if git show "$1:notes.txt" | grep -q FORBIDDEN; then echo "local: forbidden token" >&2; exit 1; fi',
+    '',
+  ].join('\n'));
+  writeFileSync(join(target, 'notes.txt'), 'FORBIDDEN\n');
+  git(target, 'add', '-A');
+  writeFileSync(join(target, 'notes.txt'), 'clean\n');
+
+  const refused = tryCommit(target, 'stages a forbidden token');
+  assert.equal(refused.ok, false, 'the staged token must be caught');
+  assert.match(refused.output, /local: forbidden token/);
+
+  git(target, 'add', 'notes.txt');
+  const accepted = tryCommit(target, 'stages the clean copy');
+  assert.ok(accepted.ok, `the clean commit must pass:\n${accepted.output}`);
 });
 
 /** An installed repo using the `pre-commit` framework, so the doc checks are the composed

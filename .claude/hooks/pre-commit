@@ -3,7 +3,11 @@
 #
 # A linter nobody runs is another convention resting on memory, which is the failure this
 # project exists to fix. This hook makes the checks mechanical: no green corpus, no commit.
-# CI (.github/workflows/docs.yml) is the backstop for clones without the hook installed.
+# A CI job running the same checks is the backstop for clones without the hook installed.
+#
+# This file is vendored and `/init-method --update` overwrites it, so a repo's own commit-time
+# check never goes here: it goes in scripts/pre-commit-local.sh, which step 5 runs
+# (stele:ADR-0034).
 #
 # Install: ln -sf ../../.claude/hooks/pre-commit .git/hooks/pre-commit
 # (/init-method does this; see stele:ADR-0003. Do NOT install on a linter-red corpus — fix the
@@ -84,3 +88,13 @@ fi
 #    It reads names from the tree it is given, never from $staged, which holds the records
 #    and not the source files they govern.
 node "$staged/scripts/check-governs.mjs" "$tree"
+
+# 5. The repo's own commit-time check, if the commit carries one (stele:ADR-0034). The committed
+#    copy runs, for the reason the checkers above do. It gets the tree to grade and the
+#    extraction holding the committed scripts/, and extracts anything else it reads from the
+#    tree itself, so it never widens the read scope above. Last, so it never hides their report.
+#    `-L` as well as `-f`: a committed symlink pointing outside the extraction dangles here, and
+#    `-f` alone would skip it without a word; this way `sh` runs it and fails loud.
+if [ -f "$staged/scripts/pre-commit-local.sh" ] || [ -L "$staged/scripts/pre-commit-local.sh" ]; then
+  sh "$staged/scripts/pre-commit-local.sh" "$tree" "$staged"
+fi

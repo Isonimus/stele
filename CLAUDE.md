@@ -60,7 +60,9 @@ is enforced exactly as one with it on.
 hook checks the **commit**, not the working tree (ADR-0018), and runs three checks the linter
 cannot: the generated index matches the corpus, immutable bodies only ever gained lines
 (`scripts/check-immutable.mjs`, ADR-0019), and every `governs:` glob of an in-force decision
-still matches a tracked file (`scripts/check-governs.mjs`, ADR-0030).
+still matches a tracked file (`scripts/check-governs.mjs`, ADR-0030). A repo's own commit-time
+check never goes in the vendored hook: the hook runs `scripts/pre-commit-local.sh` from the
+commit when there is one (ADR-0034).
 `/init-method` installs both into a target repo (ADR-0006) — and refuses to install the
 hook while the linter is red, because a hook on a red corpus blocks every commit.
 `--update` cannot refuse (the old linter is already gone) so it lints and reports instead.
