@@ -55,7 +55,9 @@ in this repo, that decision is a new or superseding ADR.
 **commit**, not the working tree, so a fix you forgot to stage cannot green a red commit
 (stele:ADR-0018); alongside the linter it verifies that `adr/INDEX.md` matches the corpus,
 that immutable bodies have only gained lines (stele:ADR-0019), and that every `governs:` glob
-of an in-force decision still matches a tracked file (stele:ADR-0030).
+of an in-force decision still matches a tracked file (stele:ADR-0030). The hook is vendored and
+`--update` overwrites it, so a check of this repo's own goes in `scripts/pre-commit-local.sh`,
+which the hook runs from the commit (stele:ADR-0034).
 
 A decision's `governs:` field lists the files it governs, as root-relative globs, so an edit to
 one of them is told to read the decision first (stele:ADR-0030). `/adr` explains the syntax;

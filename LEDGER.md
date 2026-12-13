@@ -186,11 +186,54 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   in a repo that declined a manifest — so this is a citation-rule decision, not a harness one.
   Do not fold it into the R11 item below: that one is a trap for a file that does not exist
   yet, this one is unenforced today (ADR-0009, ADR-0020).
+  Second repo 2026-12-12: `adversary` (PlatformIO firmware, 243 decisions) has no manifest
+  either. It holds no `adversary:ADR-NNNN` citation yet, so there the hole is latent: the
+  first one written goes unchecked.
 - [bug] esp32-adv-libs and scrum_master pin Node 20 in CI, below the `>=22.20` that 0.5.0
   declares, so their first CI run after an update runs the method on an engine it does not
   support. Raise their CI's Node before updating them. Found 2026-12-11 by a read-only
   `--check` sweep of the 28 installed repos; nothing in an install compares a repo's CI
   engine with the method's `engines`, which is worth a check of its own (ADR-0006, ADR-0030).
+- [bug] `check-governs.mjs` hands its argument straight to `git ls-tree`, so a name that is
+  not a tree (`node scripts/check-governs.mjs .`, the natural guess for "check this repo")
+  dies with a Node stack trace and a `Buffer` dump around git's one useful line. It fails
+  loud, but buried, which is the defect class 0.4.0 removed from the installer.
+  `check-immutable.mjs` already resolves its revision with `rev-parse --verify` before use;
+  give this script the same refusal, naming the argument and the expected tree-ish. Found
+  2026-12-11 verifying the 0.6.0 update in big_bang (ADR-0030).
+- [bug] `adversary`'s CI runs none of the method's checks: `ci.yml` runs its own source lints
+  but not `lint-docs`, the index check, or the immutable and governs checks, so the local
+  pre-commit hook is the only enforcement and a `--no-verify` commit or a clone without the
+  hook lands unchecked. Its `.claude/` is also excluded in `.git/info/exclude`, so the hook
+  itself is untracked and a fresh clone has none. The method treats the git hook and CI
+  together as the floor (ADR-0003, ADR-0027); nothing in an install checks that CI runs the
+  linter, which is the same blind spot as the Node-20 item above. Fix in `adversary` with a CI
+  job; consider an `--check` warning when no workflow invokes `lint-docs`. Found 2026-12-12
+  updating it to 0.6.0.
+- [bug] No installed repo's CI runs `check-governs.mjs`. 0.6.0 adds it to the pre-commit hook,
+  but each repo's CI workflow is hand-written and the update cannot touch it, so
+  `esp32-dragon-ball-radar` (`docs.yml` runs lint, index and immutable) and `contributron` both
+  enforce governs locally only. It is latent while no decision there carries `governs:`; the
+  first one written is checked only by a hook a `--no-verify` commit skips (ADR-0003, ADR-0030).
+  Fix once in stele rather than per repo: ship the CI job as a template the installer and
+  `--update` keep current, or have `--check` warn when no workflow invokes each hook check. Same
+  blind spot as the `adversary` item above. Found 2026-12-13 updating `esp32-dragon-ball-radar`.
+- [bug] The vendored pre-commit hook has no place for a repo's own commit-time check, so a repo
+  that needs one edits the hook, and `--update` then deletes the check without saying so: the
+  dry run reports only "update from toolkit". `esp32-wifi-sapper` put its artifact-privacy guard
+  (`esp32-wifi-sapper:ADR-0049`, real BSSIDs and MAC-derived names) in the hook as step 4; updating to 0.6.0
+  would have dropped it to pre-push and CI only, so a real identifier could be committed
+  locally. `--check` had flagged the hook as drifted all along, which named the symptom and not
+  the missing extension point (ADR-0003, ADR-0018). Its 0.6.0 update is held until the hook
+  gains one. Found 2026-12-13. ADR-0034 adds the extension point; what remains is the report:
+  `--update` should say an overwritten hook carried local edits and name
+  `scripts/pre-commit-local.sh` as their place, which needs a record of what the toolkit last
+  shipped for machinery, as `.claude/.stele-vendored.json` already keeps for commands.
+- [bug] The vendored pre-commit hook's header names `.github/workflows/docs.yml` as the CI
+  backstop, which is this repo's file name, not a consumer's: `esp32-wifi-sapper` runs its
+  guards from `ci.yml`, and several repos run none (see the `adversary` and governs-in-CI items
+  above). Vendored text must not assert a fact about the target repo it cannot know
+  (ADR-0020). Found 2026-12-13 updating `esp32-wifi-sapper`.
 - [bug] R11 (`harnessWiring`) enforces nothing in a repo with no `package.json` — it returns
   early on the missing manifest, so an unwired `*-verify.mjs` sitting in `scripts/` reports
   green. The ADR-0021 shape again: the rule shipped, the file it reads was never there.

@@ -120,7 +120,10 @@ node scripts/init-method.mjs <target> --update --apply
 ```
 
 `--update` re-copies the vendored scripts and the hook unconditionally — a locally edited
-linter is a defect, not an adaptation (stele:ADR-0006). Commands are gentler
+linter is a defect, not an adaptation (stele:ADR-0006). A repo check added to the hook is
+deleted the same way, so before updating, diff the hook against the toolkit and move any step
+of the repo's own into `scripts/pre-commit-local.sh`, which the hook runs and the update never
+touches (stele:ADR-0034). Commands are gentler
 (stele:ADR-0023): anything this repo has **not** touched takes the toolkit's version,
 anything it **has** touched is kept and reported. It also regenerates `adr/INDEX.md`, because
 the hook checks the index against the generator the update just replaced; commit the
