@@ -13,6 +13,7 @@
 // an install that checks nothing.
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, lstatSync, statSync, accessSync, constants as fsConstants, readlinkSync, symlinkSync, unlinkSync, readdirSync, realpathSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -236,7 +237,17 @@ function whenUnreadable(path) {
 /** The linter's error findings for a repo.
  *  Always the repo ROOT: pointed at a subdirectory holding no documents the linter
  *  reports "0 document(s) — ok", certifying an install that checks nothing (rule 10). */
-const lintErrors = (target) => lint(target).findings.filter((f) => f.severity === 'error');
+const lintErrors = (target, options) =>
+  lint(target, options).findings.filter((f) => f.severity === 'error');
+
+/** Whether the repo leaves its index untracked by choice: git ignores it and does not track it.
+ *  `check-ignore` answers both, since it never calls a tracked path ignored (ADR-0036). */
+function indexIsUntracked(target) {
+  const { status, stderr, error } = spawnSync('git', ['check-ignore', '-q', 'adr/INDEX.md'], { cwd: target, encoding: 'utf8' });
+  if (error) throw error;
+  if (status !== 0 && status !== 1) throw new Error(`git check-ignore failed in ${target}: ${stderr.trim()}`);
+  return status === 0;
+}
 
 /** True when the target's copy is byte-identical to the toolkit's. */
 const matches = (targetPath, toolkitPath) =>
@@ -527,6 +538,31 @@ function lintAfterUpdate({ target, report }) {
   report('problem', target, `${errors.length} lint error(s) under the updated linter — the hook is live, so every commit is blocked until these are fixed. \`git commit --no-verify\` is the escape hatch while you do.`);
 }
 
+/**
+ * What `lintAfterUpdate` will say, on a dry run. Without it the plan reads "0 problem(s)" for
+ * an update that then turns the corpus red behind a live hook: 393 errors, trying 0.6.1 on
+ * bida-ia. This linter is the incoming one, so the files the update will write are the only
+ * difference between the two runs, and they are handed over as pending.
+ */
+function previewLint({ target, toolkit, actions, report }) {
+  // The apply creates adr/ for the index; judging the repo before that would report R10
+  // against a directory the update is about to make.
+  if (!existsSync(join(target, 'adr'))) return;
+
+  const planned = new Set(actions.filter((a) => a.status === 'would').map((a) => a.path));
+  const isPlanned = (path) => planned.has(join(target, path));
+  const pending = new Map(adaptableFiles(toolkit).filter(isPlanned).map((path) => [path, read(join(toolkit, path))]));
+  for (const [dest, src] of VENDORED) {
+    if (isPlanned(dest)) pending.set(dest, read(join(toolkit, src)));
+  }
+  pending.set(join('adr', 'INDEX.md'), renderIndex(loadDocs(target).filter((d) => d.ok)));
+
+  const errors = lintErrors(target, { pending });
+  if (errors.length === 0) return report('ok', target, 'corpus will be clean under the updated linter');
+  for (const f of errors) report('problem', f.path, f.message);
+  report('problem', target, `${errors.length} lint error(s) under the updated linter — applying this update blocks every commit until they are fixed.`);
+}
+
 function check({ target, toolkit, report }) {
   for (const [dest, src] of VENDORED) {
     const to = join(target, dest);
@@ -570,7 +606,8 @@ function check({ target, toolkit, report }) {
 
   const index = join(target, 'adr', 'INDEX.md');
   const docs = loadDocs(target).filter((d) => d.ok);
-  if (!existsSync(index)) report('problem', index, 'missing — run /init-method --apply');
+  if (indexIsUntracked(target)) report('ok', index, 'ignored and untracked by this repo, so not checked');
+  else if (!existsSync(index)) report('problem', index, 'missing — run /init-method --apply');
   else if (read(index) !== renderIndex(docs)) report('problem', index, 'stale — regenerate it');
   else report('ok', index, 'current');
 
@@ -618,6 +655,7 @@ export function initMethod({ target, toolkit = TOOLKIT, mode = 'install', apply 
     buildIndex({ target, apply, report });
     staleComposition({ target, report });
     if (apply) lintAfterUpdate({ target, report });
+    else previewLint({ target, toolkit, actions, report });
     offerLifecycleLayer({ target, report });
   } else {
     scaffold({ target, toolkit, apply, report });

@@ -127,7 +127,8 @@ touches (stele:ADR-0034). Commands are gentler
 (stele:ADR-0023): anything this repo has **not** touched takes the toolkit's version,
 anything it **has** touched is kept and reported. It also regenerates `adr/INDEX.md`, because
 the hook checks the index against the generator the update just replaced; commit the
-regenerated index with the updated machinery.
+regenerated index with the updated machinery, unless the repo ignores it (stele:ADR-0036). The
+dry run lints the corpus with the incoming linter, so read its problems before applying.
 
 `.claude/.stele-vendored.json` is what makes that distinction possible — it records what
 the toolkit last wrote, so a stale copy and a deliberate edit stop being the same

@@ -75,8 +75,23 @@ done
 node "$staged/scripts/lint-docs.mjs" "$staged"
 
 # 2. The generated index must match the corpus. A stale INDEX.md is drift by another name;
-#    regenerate and stage it rather than letting it fall behind.
-node "$staged/scripts/build-index.mjs" --check "$staged"
+#    regenerate and stage it rather than letting it fall behind. Skipped only where the commit
+#    does not contain the index and its own .gitignore ignores it (stele:ADR-0036), so an index
+#    that is merely missing is still refused. Tracking is read from the tree, never the index:
+#    git hands a hook a relative GIT_INDEX_FILE, which `--work-tree` resolves inside the
+#    extraction, where no index exists and every path reads untracked. The .gitignore is
+#    written here, not added to the list above, because no checker reads it, and with
+#    `git show` rather than `git archive`, which drops a file marked `export-ignore`.
+#    `check-ignore` also reads .git/info/exclude and core.excludesFile, which are this
+#    clone's and not the commit's. Accepted in stele:ADR-0036: they can skip the check only
+#    where the commit holds no index, and CI, which has neither, still runs it.
+if git cat-file -e "$tree:.gitignore" 2>/dev/null; then
+  git show "$tree:.gitignore" > "$staged/.gitignore"
+fi
+if git cat-file -e "$tree:adr/INDEX.md" 2>/dev/null \
+  || ! git --work-tree="$staged" check-ignore -q --no-index adr/INDEX.md; then
+  node "$staged/scripts/build-index.mjs" --check "$staged"
+fi
 
 # 3. Immutable documents may only grow (stele:ADR-0019). Skipped on an unborn branch, where the
 #    first commit has nothing to have edited.

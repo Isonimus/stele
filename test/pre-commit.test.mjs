@@ -113,6 +113,65 @@ test('staging the index too makes the same commit pass', () => {
   assert.match(git(target, 'show', 'HEAD:adr/INDEX.md'), /0003/, 'the committed index is current');
 });
 
+/** An installed repo that ignores its index and has committed the removal (ADR-0036). */
+function untrackedIndexRepo() {
+  return untrackedIndexRepoFrom(installedRepo());
+}
+
+function untrackedIndexRepoFrom(target) {
+  writeFileSync(join(target, '.gitignore'), 'adr/INDEX.md\n');
+  git(target, 'rm', '-q', '--cached', 'adr/INDEX.md');
+  git(target, 'add', '.gitignore');
+  const untracked = tryCommit(target, 'stop tracking the index');
+  assert.ok(untracked.ok, `a repo must be able to stop tracking its index:\n${untracked.output}`);
+  return target;
+}
+
+test('a repo that ignores its index can commit a record without it', () => {
+  const target = untrackedIndexRepo();
+  writeFileSync(join(target, 'adr', '0002-decision-0002.md'), adr('0002'));
+  git(target, 'add', '-A');
+
+  const result = tryCommit(target, 'adds a record; the index on disk is stale and untracked');
+  assert.ok(result.ok, `an untracked index must not be checked:\n${result.output}`);
+});
+
+test('the opt-out holds where .gitattributes keeps .gitignore out of archives', () => {
+  // `export-ignore` on .gitignore is common in PHP and package repos, and `git archive` obeys it.
+  const target = installedRepo();
+  writeFileSync(join(target, '.gitattributes'), '.gitignore export-ignore\n');
+  git(target, 'add', '.gitattributes');
+  assert.ok(tryCommit(target, 'attributes').ok);
+  const untracked = untrackedIndexRepoFrom(target);
+  writeFileSync(join(untracked, 'adr', '0002-decision-0002.md'), adr('0002'));
+  git(untracked, 'add', '-A');
+
+  const result = tryCommit(untracked, 'adds a record');
+  assert.ok(result.ok, `an ignored, untracked index must not be checked:\n${result.output}`);
+});
+
+test('an index deleted from the commit but not ignored is still refused', () => {
+  const target = installedRepo();
+  git(target, 'rm', '-q', '--cached', 'adr/INDEX.md');
+  // On disk only: the commit's own .gitignore is what declares the choice (ADR-0018).
+  writeFileSync(join(target, '.gitignore'), 'adr/INDEX.md\n');
+
+  const result = tryCommit(target, 'drops the index without declaring it');
+  assert.equal(result.ok, false);
+  assert.match(result.output, /out of date/);
+});
+
+test('an index that is ignored but still tracked is still checked', () => {
+  const target = installedRepo();
+  writeFileSync(join(target, '.gitignore'), 'adr/INDEX.md\n');
+  writeFileSync(join(target, 'adr', '0002-decision-0002.md'), adr('0002'));
+  git(target, 'add', '-A');
+
+  const result = tryCommit(target, 'the tracked index no longer matches the corpus');
+  assert.equal(result.ok, false);
+  assert.match(result.output, /out of date/);
+});
+
 test('the hook leaves unstaged work untouched', () => {
   const target = installedRepo();
   const scratch = join(target, 'adr', '0004-decision-0004.md');

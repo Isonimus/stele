@@ -56,7 +56,7 @@ runs are vendored in `.claude/hooks/`, so changing a hook means changing the scr
 `claude --plugin-dir ./plugin` loads a plugin edit for one session. A repo with the layer off
 is enforced exactly as one with it on.
 
-`node scripts/lint-docs.mjs` checks sixteen rules and runs from a pre-commit hook and CI. The
+`node scripts/lint-docs.mjs` checks seventeen rules and runs from a pre-commit hook and CI. The
 hook checks the **commit**, not the working tree (ADR-0018), and runs three checks the linter
 cannot: the generated index matches the corpus, immutable bodies only ever gained lines
 (`scripts/check-immutable.mjs`, ADR-0019), and every `governs:` glob of an in-force decision

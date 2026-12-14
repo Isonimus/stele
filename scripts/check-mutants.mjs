@@ -235,6 +235,30 @@ export const MUTANTS = [
     replace: "/- \\[[a-z]+\\] /.test(line)",
   },
   {
+    label: 'loadDocs: take kind from the folder a record is filed in, not the corpus (ADR-0035)',
+    file: LINTER,
+    find: 'path, file: basename(path), kind, ...parseFrontmatter',
+    replace: 'path, file: basename(path), kind: basename(dirname(path)), ...parseFrontmatter',
+  },
+  {
+    label: 'walkCorpus: follow a link to a directory instead of refusing it (ADR-0035)',
+    file: LINTER,
+    find: "return target.isDirectory()\n    ? 'is a link to a directory, which the linter does not follow, so any records in it are unchecked'\n    : null;",
+    replace: 'return null;',
+  },
+  {
+    label: 'walkCorpus: skip an unreadable folder in silence (ADR-0035)',
+    file: LINTER,
+    find: "return { records: [], unloadable: [{ path: dir, error: `cannot be read (${cause.code}), so any records in it are unchecked` }] };",
+    replace: 'return { records: [], unloadable: [] };',
+  },
+  {
+    label: 'walkCorpus: report a dangling hidden link as a problem (ADR-0035)',
+    file: LINTER,
+    find: "if (isHiddenDanglingLink(entry, path)) continue;",
+    replace: '',
+  },
+  {
     label: 'IN_FORCE: treat a superseded decision as still governing',
     file: LINTER,
     find: "const IN_FORCE = ['accepted', 'amended'];",
