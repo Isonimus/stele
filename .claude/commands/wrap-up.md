@@ -9,7 +9,8 @@ get recorded until they have gone stale (stele:ADR-0003).
 1. Run the linter and the index check:
    - `npm run lint` — must be green (rule 9 warnings are acceptable on a legacy corpus).
    - `npm run index` — regenerate `adr/INDEX.md` and stage it if it changed. A stale
-     generated index is drift by another name.
+     generated index is drift by another name. A repo that ignores the index and does not
+     track it builds it here only to read it, and stages nothing (stele:ADR-0036).
    - `npm test` — the test suite must pass; docs changes must not disturb code.
 
 2. **Mutation check** — only if this repo has `scripts/check-mutants.mjs` *and* this change

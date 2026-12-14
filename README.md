@@ -132,7 +132,7 @@ npx @isonimus/stele <repo-root> --update --apply   # re-sync vendored machinery
 ```
 
 `--update` lints the corpus once the new machinery is in place and reports anything the
-updated linter calls red. A release that adds a rule can turn a green repo red behind a
+updated linter calls red, and its dry run reports the same errors before anything is written. A release that adds a rule can turn a green repo red behind a
 hook that is already installed, and the failure otherwise shows up as an unexplained
 blocked commit some time later (ADR-0021). For the same reason it regenerates
 `adr/INDEX.md`: the hook compares the index against the generator the update just replaced,
@@ -298,7 +298,10 @@ are graded by what can actually be mechanised
    *instruction*: `CLAUDE.md`, `README.md`, `docs/`, the slash commands (R14/R15,
    [ADR-0020](adr/0020-citations-are-checked-wherever-they-are-read.md)), and an ADR's
    `governs:` globs are well formed: relative, inside the root, no braces (R16,
-   [ADR-0030](adr/0030-decisions-arrive-at-the-point-of-change.md)).
+   [ADR-0030](adr/0030-decisions-arrive-at-the-point-of-change.md)), and everything under
+   `adr/` and `slices/` can be read: records may be filed in subfolders at any depth, and a
+   folder that cannot be read, or a link to a folder, is an error rather than skipped (R17,
+   [ADR-0035](adr/0035-a-corpus-may-be-filed-in-subfolders.md)).
 
    Every rule reads inside one declared scope, which is exactly what the hook copies out of
    the staged tree — so a rule cannot pass in CI and do nothing in the hook, and a link
@@ -306,7 +309,9 @@ are graded by what can actually be mechanised
    ([ADR-0021](adr/0021-the-checked-scope-is-one-list-and-no-rule-reads-outside-it.md)).
 
    Three more checks need a git tree rather than one directory, so the hook runs them beside
-   the linter: `adr/INDEX.md` matches what the generator would write, immutable bodies only
+   the linter: `adr/INDEX.md` matches what the generator would write (unless the repo
+   ignores it and the commit does not contain it, for a team that would rather build it than
+   merge it, [ADR-0036](adr/0036-a-repo-may-leave-the-index-untracked.md)), immutable bodies only
    gained lines ([ADR-0019](adr/0019-immutable-bodies-may-gain-lines-never-lose-them.md)), and
    every `governs:` glob of an in-force decision still matches a tracked file. A glob that
    matches nothing would deliver its decision to no edit, without a sound, so a rename that

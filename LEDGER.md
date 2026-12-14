@@ -30,7 +30,9 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   method's default for team repos (untracked index plus rebuild hooks), leaving
   tracked-with-check as the solo-dev default, or to untrack everywhere. The script and the
   hook config already support both paths; `/init-method` would generate the config when the
-  repo opts for untracked mode.
+  repo opts for untracked mode. ADR-0036 makes the untracked index an opt-out the hook and
+  `--check` honour, declared by ignoring it; what stays open is the default for team repos and
+  whether `/init-method` installs the rebuild hooks.
 
 - [deferred] Rule 9 (bare `ADR NNNN` prose references) ships as a warning, not an error —
   567 legacy references exist in boxel. Revisit promoting it to an error once that corpus
@@ -229,6 +231,13 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   `--update` should say an overwritten hook carried local edits and name
   `scripts/pre-commit-local.sh` as their place, which needs a record of what the toolkit last
   shipped for machinery, as `.claude/.stele-vendored.json` already keeps for commands.
+- [bug] `--update` can turn a repo's own lint red while reporting `0 problem(s)`. Since 0.6.0 it
+  vendors plain JS into `.claude/hooks/*.mjs`, and an ESLint config that uses type-checked
+  linting (`projectService`) and ignores only `scripts/**` fails to parse it. Measured on
+  storylet updating to 0.6.1 (2026-12-14): `npm run lint` went from green to 3 parsing errors,
+  one per hook script, fixed there by also ignoring `.claude/hooks/**`. particles has an ESLint
+  config and is unaffected. Decide whether the update should detect an ESLint config and name
+  the ignore, or the README should say so (ADR-0032).
 - [bug] The vendored pre-commit hook's header names `.github/workflows/docs.yml` as the CI
   backstop, which is this repo's file name, not a consumer's: `esp32-wifi-sapper` runs its
   guards from `ci.yml`, and several repos run none (see the `adversary` and governs-in-CI items

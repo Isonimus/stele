@@ -211,6 +211,75 @@ test('--update rebuilds the index of a repo whose adr directory is gone', () => 
   assert.deepEqual(statuses(run({ target, mode: 'check' }).actions, join('adr', 'INDEX.md')), ['ok']);
 });
 
+test('--check accepts an index the repo ignores, missing or stale, and no other', () => {
+  const { target } = scratchRepo();
+  run({ target, apply: true });
+  const index = join(target, 'adr', 'INDEX.md');
+  const verdict = () => statuses(run({ target, mode: 'check' }).actions, join('adr', 'INDEX.md'));
+
+  rmSync(index);
+  assert.deepEqual(verdict(), ['problem'], 'missing and not ignored');
+  writeFileSync(join(target, '.gitignore'), 'adr/INDEX.md\n');
+  assert.deepEqual(verdict(), ['ok'], 'missing and ignored');
+  writeFileSync(index, 'stale');
+  assert.deepEqual(verdict(), ['ok'], 'stale and ignored');
+  execFileSync('git', ['add', '--force', 'adr/INDEX.md'], { cwd: target });
+  assert.deepEqual(verdict(), ['problem'], 'ignored but tracked, so still checked');
+});
+
+// A dry run that never ran the incoming linter said "0 problem(s)" for an update that then
+// reported 393 errors. Seen 2026-12-14 on bida-ia.
+test('an --update dry run reports what the incoming linter will, and writes nothing', () => {
+  const { target } = scratchRepo();
+  run({ target, apply: true });
+  writeFileSync(join(target, 'adr', '0002-bad-date.md'), ADR.replace("'0001'", "'0002'").replace('2026-01-01', 'yesterday'));
+  const index = readFileSync(join(target, 'adr', 'INDEX.md'), 'utf8');
+
+  const dryRun = run({ target, mode: 'update' });
+
+  const [finding, summary, ...rest] = dryRun.actions.filter((a) => a.status === 'problem');
+  assert.equal(rest.length, 0);
+  assert.equal(finding.path, join(target, 'adr', '0002-bad-date.md'), 'names the file in the repo, not in the preview');
+  assert.match(finding.message, /^R1 date "yesterday"/);
+  assert.match(summary.message, /1 lint error/);
+  assert.equal(readFileSync(join(target, 'adr', 'INDEX.md'), 'utf8'), index);
+  assert.equal(dryRun.problems, run({ target, mode: 'update', apply: true }).problems, 'the dry run must predict the apply');
+});
+
+test('an --update dry run does not report an error the update itself fixes', () => {
+  const { target } = scratchRepo();
+  run({ target, apply: true });
+  // CLAUDE.md links to the quality bar, so its absence is an R15 error until it is copied back.
+  rmSync(join(target, 'docs', 'quality-bar.md'));
+  // An untouched command with a dead citation, as an older release could have shipped it.
+  const command = join(target, '.claude', 'commands', 'adr.md');
+  const old = 'See ADR-0999.\n';
+  writeFileSync(command, old);
+  const provenance = join(target, '.claude', '.stele-vendored.json');
+  const recorded = JSON.parse(readFileSync(provenance, 'utf8'));
+  recorded.commands['.claude/commands/adr.md'] = createHash('sha256').update(old).digest('hex');
+  writeFileSync(provenance, JSON.stringify(recorded));
+  assert.ok(run({ target, mode: 'check' }).actions.some((a) => /2 lint error/.test(a.message)), 'the repo is red before the update');
+
+  assert.equal(run({ target, mode: 'update' }).problems, 0);
+  assert.equal(existsSync(join(target, 'docs', 'quality-bar.md')), false, 'the dry run wrote to the repo');
+  assert.equal(run({ target, mode: 'update', apply: true }).problems, 0);
+});
+
+test('an --update dry run names a folder it cannot read instead of crashing', { skip: process.getuid?.() === 0 && 'root can read a chmod 000 folder' }, () => {
+  const { target } = scratchRepo();
+  run({ target, apply: true });
+  const secret = join(target, 'adr', 'secret');
+  mkdirSync(secret);
+  chmodSync(secret, 0o000);
+  try {
+    const problems = run({ target, mode: 'update' }).actions.filter((a) => a.status === 'problem');
+    assert.ok(problems.some((a) => a.path === secret && /R17/.test(a.message)), JSON.stringify(problems));
+  } finally {
+    chmodSync(secret, 0o755);
+  }
+});
+
 test('--apply vendors every slash command the toolkit ships', () => {
   const { target } = scratchRepo();
   run({ target,apply: true });

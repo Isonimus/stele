@@ -11,7 +11,9 @@ build tolerates, so the operator can decide what to promote or clean up.
    (bare `ADR NNNN` prose references that do not resolve) are expected on a legacy corpus;
    list them so a genuine typo can be told from a deliberate cross-repo reference.
 
-2. `npm run index -- --check` — confirm `adr/INDEX.md` is current. If stale, regenerate.
+2. `npm run index -- --check` — confirm `adr/INDEX.md` is current. If stale, regenerate. Skip
+   this where the repo ignores the index and does not track it: it is built, not committed
+   (stele:ADR-0036).
 
 3. `npm test` — the invariant checks are themselves tested; the suite must pass.
 
