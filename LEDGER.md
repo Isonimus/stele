@@ -231,6 +231,11 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   `--update` should say an overwritten hook carried local edits and name
   `scripts/pre-commit-local.sh` as their place, which needs a record of what the toolkit last
   shipped for machinery, as `.claude/.stele-vendored.json` already keeps for commands.
+- [bug] `/init-method --check` reports the hook as never installed when the target is a linked git
+  worktree. `.git` is a file there, so the literal `.git/hooks/pre-commit` path never exists.
+  Seen on bida-ia updating to 0.7.0 (2026-12-14): the pre-commit framework was installed in the
+  shared hooks directory and `--check` still said no hook runs at all. Ask git for the path with
+  `git rev-parse --git-path hooks/pre-commit`, which also covers `core.hooksPath`. (ADR-0008)
 - [bug] `--update` can turn a repo's own lint red while reporting `0 problem(s)`. Since 0.6.0 it
   vendors plain JS into `.claude/hooks/*.mjs`, and an ESLint config that uses type-checked
   linting (`projectService`) and ignores only `scripts/**` fails to parse it. Measured on
