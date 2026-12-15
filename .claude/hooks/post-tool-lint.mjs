@@ -46,8 +46,8 @@ const MAX_FINDINGS_SHOWN = 10;
 /**
  * What to do about one `PostToolUse` payload, as `{ exitCode, stderr }`.
  *
- * Separated from stdin and `process.exit` so the decision is testable against the
- * fixture repos in `test/fixtures/` rather than by spawning a process and reading a
+ * Separated from stdin and `process.exit` so the decision is testable against a fixture
+ * repo, as stele's own suite tests it, rather than by spawning a process and reading a
  * pipe (`docs/quality-bar.md`: test observable behaviour).
  */
 export function evaluate({ payload, root }) {

@@ -27,8 +27,10 @@ import { join } from 'node:path';
  * token for English prose (stele:ADR-0027 fixes the cap; this is the number and the
  * reason, per stele:ADR-0012).
  *
- * Measured on this repo: `LEDGER.md` whole is 15,691 bytes, and its open items reduced to
- * one line each are 1,350. Bytes rather than tokens because a tokeniser is a dependency
+ * Measured on stele's own repo when the cap was set: its `LEDGER.md` whole was 15,691 bytes,
+ * and its open items reduced to one line each were 1,350. A larger ledger is not a reason to
+ * raise it: the digest stops at the cap and says how many items it left out, and the cost
+ * of every session is what the cap bounds. Bytes rather than tokens because a tokeniser is a dependency
  * and this kit has none; the approximation errs high on prose, so the real cost lands
  * under the stated cap rather than over it.
  */

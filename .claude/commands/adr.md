@@ -38,6 +38,10 @@ Steps:
 
    - Each entry is a glob relative to the repo root, matched by Node's `path.matchesGlob`:
      `*` stays inside one directory, `**` crosses any number of them.
+   - Neither `*` nor `**` matches a name that starts with a dot: `**/*.yml` misses
+     `.gitlab-ci.yml`, and `frontend/*` misses `frontend/.env`. Write a dotted name literally
+     (`.gitlab-ci.yml`, `.claude/**`). A glob that matches some other file still passes the
+     hook, so a miss here is silent: the decision never reaches the dotted file.
    - One glob per line. No braces or commas: write `src/a/**` and `src/b/**` as two entries.
    - Every glob must match a tracked file. The pre-commit hook fails the commit on one that
      matches nothing, since a dead glob delivers the decision to no edit and says nothing.
