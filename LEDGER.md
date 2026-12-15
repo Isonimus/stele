@@ -343,7 +343,11 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   blocked, and it sits in the installer's byte-identical `VENDORED` set — so until each repo
   updates, `--check` reports it as differing, correctly. The directory had been outside the
   vendored-citation guard entirely, which is why the defect the guard's own header describes
-  was sitting in the hook's.
+  was sitting in the hook's. The five vendored scripts in `scripts/` joined it on 2026-12-15,
+  found by bida-ia's reviewers: 91 bare citations, including the messages an operator reads
+  when a commit fails, such as `check-governs.mjs` saying "supersede it (ADR-0030)", which in
+  bida-ia names a slice about password-reset tokens. Fixed at the source in 0.7.1 and now under
+  the guard; each installed repo still carries the old copies until it updates.
 - [bug] The install preflight checks read permission only, so a managed file that is
   readable but not writable passes it and then crashes with a bare `EACCES` from
   `writeFileSync` — the same stack-trace-instead-of-a-path defect the preflight exists to

@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// Checks the document invariants defined in ADR-0003.
+// Checks the document invariants defined in stele:ADR-0003.
 //
 // Zero dependencies by design: this drops into any repo regardless of package manager.
-// The frontmatter schema (ADR-0002, with `governs` added by ADR-0030) is a closed
+// The frontmatter schema (stele:ADR-0002, with `governs` added by stele:ADR-0030) is a closed
 // eight-field shape, small enough to parse by hand and not worth a YAML dependency.
 //
 //   node scripts/lint-docs.mjs [repo-root ...]     (default: cwd)
 //   --quiet   only print problems
 //   node scripts/lint-docs.mjs --governing <path>  the in-force decisions governing <path>,
-//             a root-relative path under cwd (ADR-0030); prints, never fails on findings
+//             a root-relative path under cwd (stele:ADR-0030); prints, never fails on findings
 //   node scripts/lint-docs.mjs --ungoverned        the in-force decisions under cwd with no
-//             governs field, for /audit (ADR-0030); prints, never fails on findings
+//             governs field, for /audit (stele:ADR-0030); prints, never fails on findings
 //
 // Exit 1 if any error-severity rule fails. Warnings never fail the build.
 
@@ -23,12 +23,12 @@ const TYPES = ['architecture', 'slice', 'batch'];
 const REQUIRED = ['id', 'title', 'type', 'status', 'date'];
 const DOC_DIRS = ['adr', 'slices'];
 
-/** The statuses under which a decision still governs (ADR-0030 decision 4). A superseded
+/** The statuses under which a decision still governs (stele:ADR-0030 decision 4). A superseded
  *  decision is replaced and a proposed one not yet taken, so delivering either would hand
  *  the model reasoning that no longer, or not yet, holds. */
 const IN_FORCE = ['accepted', 'amended'];
 
-// Prose that is read as instruction rather than as a record (ADR-0020). `CLAUDE.md` is
+// Prose that is read as instruction rather than as a record (stele:ADR-0020). `CLAUDE.md` is
 // loaded at the start of every session and the command files are the assistant's own
 // procedures, so a citation rotting in either misroutes work silently — the corpus itself
 // stays green because rules 8 and 9 never open these files. Directories are scanned one
@@ -38,7 +38,7 @@ const PROSE_DIRS = ['docs', '.claude/commands'];
 
 /**
  * Every path this linter reads, relative to the repo root — the hook's archive list
- * (ADR-0018) in machine-readable form.
+ * (stele:ADR-0018) in machine-readable form.
  *
  * The hook materialises the staged tree and copies only what the checks read, so a rule
  * reading outside this set runs against a file that was never extracted. That happened:
@@ -56,13 +56,13 @@ export const READ_SCOPE = [
  *  Exported because `.claude/hooks/post-tool-lint.mjs` needs the same answer to decide
  *  whether an edit could have changed this linter's verdict. It asks rather than restating
  *  the list: a second copy is how R14/R15 came to read four paths the hook never extracted
- *  (ADR-0021). */
+ *  (stele:ADR-0021). */
 export function inReadScope(rootRelative) {
   if (rootRelative.startsWith('..')) return false;
   return READ_SCOPE.some((entry) => rootRelative === entry || rootRelative.startsWith(`${entry}/`));
 }
 
-// The date the required-slice-section rules (R12/R13) shipped (ADR-0004, ADR-0011). A
+// The date the required-slice-section rules (R12/R13) shipped (stele:ADR-0004, stele:ADR-0011). A
 // slice dated before this predates the rules and only warns; one dated on or after must
 // comply. Without the split, a repo adopting this linter would go red on its whole legacy
 // corpus (boxel's ~104 slices, gamatar's) the day it installs — but a rule that only ever
@@ -85,7 +85,7 @@ const isId = (v) => /^\d{1,4}$/.test(String(v).trim());
  * SLICE_SECTIONS_SINCE, so anything sorting above `2026-07-22` grades as current and
  * anything below grades as legacy. Unvalidated, `date: sometime last tuesday` graded as
  * *current* purely because 's' > '2', and a copy-pasted earlier date graded as legacy —
- * shipping a slice with no Definition of Done on a green build. ADR-0002 already specifies
+ * shipping a slice with no Definition of Done on a green build. stele:ADR-0002 already specifies
  * ISO 8601; this is that specification made executable.
  */
 function isCalendarDate(v) {
@@ -94,15 +94,15 @@ function isCalendarDate(v) {
   // `2026-02-30` parses and normalises to March, so the round-trip catches it. `2026-00-01`
   // does not parse at all, and `toISOString()` on an invalid Date throws — checked first,
   // because a linter that dies with a stack trace on a malformed date reports nothing about
-  // the other documents and breaks `--update`'s report (ADR-0021).
+  // the other documents and breaks `--update`'s report (stele:ADR-0021).
   const parsed = new Date(`${text}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return false;
   return parsed.toISOString().startsWith(text);
 }
 
-// Citations, bare or qualified (ADR-0009). A leading `<repo>:` says the decision lives in
+// Citations, bare or qualified (stele:ADR-0009). A leading `<repo>:` says the decision lives in
 // another repo's corpus, which this linter cannot open and so must skip. The colon has to
-// be adjacent, leaving an ordinary sentence ending in a colon ("see also: ADR-0004")
+// be adjacent, leaving an ordinary sentence ending in a colon ("see also: stele:ADR-0004")
 // resolving locally as before.
 const CITATION = /(?:([A-Za-z][\w.-]*):)?ADR[-\s](\d{1,4})/g;
 
@@ -121,19 +121,19 @@ const CODE_SPAN = /(`+)(?:(?!\1)[^\n])*?\1/g;
  * `text` with code spans, link destinations and URLs removed, so only prose is scanned for
  * citations.
  *
- * A URL path can contain an `ADR-1234`-shaped run that cites nothing —
- * `https://example.com/docs/ADR-9999`, or a ticket link. Rules 8 and 14 are error severity,
+ * A URL path can contain an `stele:ADR-1234`-shaped run that cites nothing —
+ * `https://example.com/docs/stele:ADR-9999`, or a ticket link. Rules 8 and 14 are error severity,
  * so one coincidence blocks a correct commit, and the advice their message gives is
  * unusable: the `<repo>:` qualifier cannot be written inside a URL. Link *text* is kept,
- * because `[ADR-0020](adr/0020-….md)` is a citation and rule 15 checks the target
+ * because `[stele:ADR-0020](adr/0020-….md)` is a citation and rule 15 checks the target
  * separately.
  *
  * A code span is the same coincidence in the form this method invites constantly: a repo
  * whose subject *is* citations quotes citation syntax in prose, and the quotation is a
  * mention of the form, never a use of the reference. Measured here on 2026-09-09 — three
- * of six standing R9 warnings were backticked mentions (`ADR 0119` quoting boxel's
- * correction marker, `ADR 0123` quoting the shape of a bare reference, `ADR-0134` naming a
- * form that was rejected), and every one sat in an immutable body, so ADR-0019 left them
+ * of six standing R9 warnings were backticked mentions (one quoting boxel's correction
+ * marker, one quoting the shape of a bare reference, one naming a form that was rejected),
+ * and every one sat in an immutable body, so stele:ADR-0019 left them
  * permanently unfixable at the source. A warning floor nothing can clear is how a genuine
  * seventh warning becomes invisible.
  *
@@ -148,10 +148,10 @@ const citableText = (text) =>
 /**
  * Ids cited in `text` that this repo is expected to own — cross-repo refs skipped.
  *
- * A qualifier naming *this* repo resolves locally (ADR-0020). Text that is vendored into
- * other repos must qualify its citations, or a bare `ADR-0005` copied into gamatar reads
- * as gamatar's ADR-0005; but qualifying it would also put it permanently beyond checking,
- * since ADR-0009 skips every qualified reference. Recognising our own name is what keeps
+ * A qualifier naming *this* repo resolves locally (stele:ADR-0020). Text that is vendored into
+ * other repos must qualify its citations, or a bare `stele:ADR-0005` copied into gamatar reads
+ * as gamatar's stele:ADR-0005; but qualifying it would also put it permanently beyond checking,
+ * since stele:ADR-0009 skips every qualified reference. Recognising our own name is what keeps
  * `stele:ADR-0005` verified in the one corpus that can verify it.
  */
 function* localCitations(text, selfRepo = null) {
@@ -216,7 +216,7 @@ function parseScalar(raw) {
 }
 
 /**
- * Hand-rolled frontmatter reader for the ADR-0002 schema.
+ * Hand-rolled frontmatter reader for the stele:ADR-0002 schema.
  * Supports `key: value`, inline lists `[a, b]`, and block lists (`-` items).
  * Returns { ok, data, body, error }.
  */
@@ -253,13 +253,13 @@ export function parseFrontmatter(text) {
   return { ok: true, data, body: lines.slice(end + 1).join('\n') };
 }
 
-// --- governs (ADR-0030) ------------------------------------------------------
+// --- governs (stele:ADR-0030) ------------------------------------------------------
 
 /**
  * Why one `governs` entry is malformed, or null when it is a usable glob.
  *
  * Shape only, from the frontmatter alone: whether the glob matches anything is decided by
- * the names in a git tree, which this linter never sees (ADR-0030 decision 4), so that is
+ * the names in a git tree, which this linter never sees (stele:ADR-0030 decision 4), so that is
  * `scripts/check-governs.mjs`'s question, not this one.
  *
  * A climbing glob is tested after normalising, because `src/../../x` names a path above
@@ -303,15 +303,15 @@ export function inForceGovernance(docs) {
 
 /**
  * The in-force decisions governing one root-relative path, as `{ id, title, path }` with
- * `path` root-relative (ADR-0030 decision 5).
+ * `path` root-relative (stele:ADR-0030 decision 5).
  *
  * Computed at the point of use rather than read from a generated reverse index: on boxel's
  * 320 records it costs 11 ms, and an index expanded to file paths would change on every
  * source file added. Every `path` names a file that exists, because each comes from a
  * record read off disk a moment ago; a deny naming a missing file was refused as prompt
- * injection in every channel ADR-0030 measured.
+ * injection in every channel stele:ADR-0030 measured.
  *
- * Matching is `path.posix.matchesGlob`, Node's own (ADR-0025), on posix separators because
+ * Matching is `path.posix.matchesGlob`, Node's own (stele:ADR-0025), on posix separators because
  * git names files that way on every platform. Its `**` does not enter dot-directories, so
  * `.claude/hooks/**` governs the hooks and `**` alone does not.
  */
@@ -323,7 +323,7 @@ export function governingDecisions(root, rootRelative) {
 
 /**
  * The in-force decisions with no `governs` field, as `{ id, title, path }`: what `/audit`
- * reports and never fails (ADR-0030 decision 1).
+ * reports and never fails (stele:ADR-0030 decision 1).
  *
  * Only an absent field counts. `governs: []` is the author stating the decision governs no
  * file, as a process decision does, so reporting it would turn a considered answer into
@@ -340,7 +340,7 @@ export function ungovernedDecisions(root) {
 /** Why a link inside the corpus cannot be loaded, or null when it names a readable file. A
  *  linked directory is refused rather than followed: following can loop, and the hook's
  *  extraction may not hold its target. A link that does not resolve is refused too, because
- *  that is what the same linked directory looks like inside the hook (ADR-0035). */
+ *  that is what the same linked directory looks like inside the hook (stele:ADR-0035). */
 function linkProblem(path) {
   const target = statSync(path, { throwIfNoEntry: false });
   if (target === undefined) return 'is a link that does not resolve here, so whatever it names is unchecked';
@@ -357,7 +357,7 @@ const isHiddenDanglingLink = (entry, path) =>
 /**
  * The records at every level under `dir`, and the entries that could hold records but cannot
  * be read. The second list is the point: a level skipped in silence is how 45 of bida-ia's 54
- * decisions went unlinted behind a linter with nothing to say about them (ADR-0035).
+ * decisions went unlinted behind a linter with nothing to say about them (stele:ADR-0035).
  */
 function walkCorpus(dir) {
   let entries;
@@ -390,7 +390,7 @@ function walkCorpus(dir) {
 
 /** Every document under `adr/` and `slices/`. `kind` is the top-level directory, never the
  *  folder a record is filed in. An entry that cannot be loaded is returned as a document with
- *  `ok: false`, so R17 reports it and every other record is still checked (ADR-0035). */
+ *  `ok: false`, so R17 reports it and every other record is still checked (stele:ADR-0035). */
 export function loadDocs(root) {
   return DOC_DIRS.filter((kind) => existsSync(join(root, kind))).flatMap((kind) => {
     const { records, unloadable } = walkCorpus(join(root, kind));
@@ -426,7 +426,7 @@ function loadProse(root, pending) {
 
 // --- section helpers --------------------------------------------------------
 // Slice rules (R12/R13) assert the presence and shape of `## Sections` in the body prose.
-// This is the only place the linter reads body text structurally; ADR-0002 keeps
+// This is the only place the linter reads body text structurally; stele:ADR-0002 keeps
 // frontmatter the machine-readable surface, and a markdown heading is not frontmatter.
 
 /**
@@ -467,7 +467,7 @@ function sectionText(body, name) {
 }
 
 /** Which Gherkin step keywords appear as line-leading steps, tolerant of a leading list
- *  marker and markdown emphasis (`- **Given** …`). Shape only (ADR-0011): it reads that a
+ *  marker and markdown emphasis (`- **Given** …`). Shape only (stele:ADR-0011): it reads that a
  *  step exists, never what the step claims. */
 function gherkinSteps(text) {
   const kinds = new Set();
@@ -489,7 +489,7 @@ function hasGherkinTriad(text) {
 // --- rules ------------------------------------------------------------------
 // Each rule is (docs, root, report, pending) => void. `report` takes (severity, path, message);
 // `pending` is lint()'s, and only a rule that reads the files it can name takes it.
-// Every rule traces to an observed failure; see the table in ADR-0003.
+// Every rule traces to an observed failure; see the table in stele:ADR-0003.
 
 const rules = {
   // R10 — a linter that finds nothing must not report success. Pointed at `boxel/adr`
@@ -511,7 +511,7 @@ const rules = {
     }
   },
 
-  // R17 — everything under adr/ and slices/ can be loaded (ADR-0035). Apart from R1, because
+  // R17 — everything under adr/ and slices/ can be loaded (stele:ADR-0035). Apart from R1, because
   // "this folder cannot be read" and "this record's frontmatter is wrong" send a reader to
   // different places.
   loadable(docs, _root, report) {
@@ -628,8 +628,8 @@ const rules = {
         }
       }
 
-      // R6 — status and supersession must agree. Legacy 0112/0114 read
-      // "Status: Accepted" four lines above "Superseded by ADR 0122".
+      // R6 — status and supersession must agree. boxel's legacy 0112/0114 read
+      // "Status: Accepted" four lines above "Superseded by ADR NNNN".
       const isSuperseded = d.data.status === 'superseded';
       if (isSuperseded && supersededBy.length === 0) {
         report('error', d.path, `R6 status is superseded but superseded_by is empty`);
@@ -651,7 +651,7 @@ const rules = {
     }
   },
 
-  // R8 — ledger citations resolve. The ledger is the only mutable file (ADR-0001);
+  // R8 — ledger citations resolve. The ledger is the only mutable file (stele:ADR-0001);
   // if it cites a decision, that decision must exist.
   ledger(docs, root, report) {
     const path = join(root, 'LEDGER.md');
@@ -663,17 +663,17 @@ const rules = {
     text.split('\n').forEach((line, i) => {
       for (const id of localCitations(line, self)) {
         if (!ids.has(id)) {
-          report('error', path, `R8 line ${i + 1} cites ADR ${id}, which does not exist. Another repo's decision is cited as \`<repo>:ADR-${id}\` (ADR-0009).`);
+          report('error', path, `R8 line ${i + 1} cites ADR ${id}, which does not exist. Another repo's decision is cited as \`<repo>:ADR-${id}\` (stele:ADR-0009).`);
         }
       }
     });
   },
 
-  // R14/R15 — the prose that is read as instruction (ADR-0020). Rules 8 and 9 open
+  // R14/R15 — the prose that is read as instruction (stele:ADR-0020). Rules 8 and 9 open
   // `LEDGER.md` and the corpus and nothing else, so `CLAUDE.md`, `README.md`, `docs/` and
   // the slash commands were never checked at all. That is not hypothetical: gamatar's
-  // vendored `/remember` said "the exact failure ADR-0005 exists to prevent", and
-  // gamatar's ADR-0005 is a superseded decision about canvas face textures.
+  // vendored `/remember` said "the exact failure stele:ADR-0005 exists to prevent", and
+  // gamatar's stele:ADR-0005 is a superseded decision about canvas face textures.
   //
   // Error, not a warning like R9: measured across boxel's prose (43 bare references) and
   // gamatar's, every reference that is meant to be local resolves, so the severity that
@@ -681,7 +681,7 @@ const rules = {
   //
   // The two run together because they share the file set. R15 checks relative link
   // targets, and only here: a broken link inside an immutable document cannot be fixed
-  // without the rewrite ADR-0019 forbids, so it is not something to fail a build on.
+  // without the rewrite stele:ADR-0019 forbids, so it is not something to fail a build on.
   prose(docs, root, report, pending) {
     const ids = new Set(docs.filter((d) => d.ok && d.data.id !== undefined).map((d) => normId(d.data.id)));
     const self = repoName(root);
@@ -690,7 +690,7 @@ const rules = {
       text.split('\n').forEach((line, i) => {
         for (const id of localCitations(line, self)) {
           if (!ids.has(id)) {
-            report('error', path, `R14 line ${i + 1} cites ADR ${id}, which does not exist. Another repo's decision is cited as \`<repo>:ADR-${id}\` (ADR-0009).`);
+            report('error', path, `R14 line ${i + 1} cites ADR ${id}, which does not exist. Another repo's decision is cited as \`<repo>:ADR-${id}\` (stele:ADR-0009).`);
           }
         }
         for (const target of relativeLinks(line)) {
@@ -704,9 +704,9 @@ const rules = {
     }
   },
 
-  // R11 — every verify script is wired into package.json (ADR-0004). The harness's
+  // R11 — every verify script is wired into package.json (stele:ADR-0004). The harness's
   // load-bearing half: an unwired `*-verify.mjs` ran once on the day it was written and
-  // never again — ADR-0004 Finding 2 found eleven of twelve boxel scripts in exactly that
+  // never again — stele:ADR-0004 Finding 2 found eleven of twelve boxel scripts in exactly that
   // state. This is the first *harness* rule; R1–R9 (and R10) check documents. It reads
   // scripts/ and package.json, never CLAUDE.md, so no prose enters the checked surface.
   //
@@ -743,10 +743,10 @@ const rules = {
     }
   },
 
-  // R12/R13 — required slice sections. A slice is a feature work-unit (ADR-0001); two
-  // sections complete its contract: `## Verification` names the proof (ADR-0004), and
-  // `## Definition of Done` states the acceptance criteria in Given/When/Then (ADR-0011).
-  // Both requirements predated any check — ADR-0004 named the Verification section but
+  // R12/R13 — required slice sections. A slice is a feature work-unit (stele:ADR-0001); two
+  // sections complete its contract: `## Verification` names the proof (stele:ADR-0004), and
+  // `## Definition of Done` states the acceptance criteria in Given/When/Then (stele:ADR-0011).
+  // Both requirements predated any check — stele:ADR-0004 named the Verification section but
   // nothing enforced it, the same gap R11 closed for wiring. They are checked together
   // because they share one severity rule.
   //
@@ -754,30 +754,30 @@ const rules = {
   // rules only warns, so a repo's legacy corpus does not go red on adoption; one dated on
   // or after must comply, so new work is enforced rather than merely nagged. Presence and
   // triad-shape are all this checks — whether a scenario is correct or the set complete is
-  // the coverage question, left to `/wrap-up` (ADR-0004, ADR-0011).
+  // the coverage question, left to `/wrap-up` (stele:ADR-0004, stele:ADR-0011).
   sliceSections(docs, _root, report) {
     for (const d of docs) {
       if (!d.ok || d.data.type !== 'slice') continue;
       const severity = String(d.data.date ?? '') >= SLICE_SECTIONS_SINCE ? 'error' : 'warn';
 
       if (sectionText(d.body, 'Verification') === null) {
-        report(severity, d.path, `R12 type: slice has no "## Verification" section (ADR-0004)`);
+        report(severity, d.path, `R12 type: slice has no "## Verification" section (stele:ADR-0004)`);
       }
 
       const dod = sectionText(d.body, 'Definition of Done');
       if (dod === null) {
-        report(severity, d.path, `R13 type: slice has no "## Definition of Done" section (ADR-0011)`);
+        report(severity, d.path, `R13 type: slice has no "## Definition of Done" section (stele:ADR-0011)`);
       } else if (!hasGherkinTriad(dod)) {
-        report(severity, d.path, `R13 "## Definition of Done" has no Given/When/Then scenario (ADR-0011)`);
+        report(severity, d.path, `R13 "## Definition of Done" has no Given/When/Then scenario (stele:ADR-0011)`);
       }
     }
   },
 
-  // R16 — `governs` is well formed (ADR-0030 decision 1). A glob that is absolute or climbs
+  // R16 — `governs` is well formed (stele:ADR-0030 decision 1). A glob that is absolute or climbs
   // out of the root can never match a tracked name, and one holding a brace arrives split
   // in two by the inline-list parser: in each case the decision stops being delivered
   // without a sound, which is how R14/R15 reported green for a release while opening no
-  // file (ADR-0021). Error rather than warning because the field is new, so no legacy
+  // file (stele:ADR-0021). Error rather than warning because the field is new, so no legacy
   // corpus carries a malformed one and nothing has to be graded in.
   //
   // A slice may not carry it: a slice records what shipped, not what later work obeys,
@@ -786,7 +786,7 @@ const rules = {
     for (const d of docs) {
       if (!d.ok || d.data.governs === undefined) continue;
       if (d.data.type === 'slice') {
-        report('error', d.path, 'R16 a slice carries governs; only decisions govern files (ADR-0030)');
+        report('error', d.path, 'R16 a slice carries governs; only decisions govern files (stele:ADR-0030)');
         continue;
       }
       if (!Array.isArray(d.data.governs)) {
@@ -804,7 +804,7 @@ const rules = {
   // references, some pointing at external or historical context. Failing the build on
   // those would make the linter something to disable rather than obey.
   //
-  // Since ADR-0009 a bare reference means unambiguously "in this repo" — the other-repo
+  // Since stele:ADR-0009 a bare reference means unambiguously "in this repo" — the other-repo
   // case has its own syntax — so the remaining obstacle to erroring here is boxel's
   // legacy volume alone, not the mechanism.
   proseRefs(docs, root, report) {
@@ -841,7 +841,7 @@ export function lint(root, { pending = new Map() } = {}) {
 }
 
 /** `--governing <path>`: the query behind the edit hook, for a client that runs no hook and
- *  for the deny that names it when its list is cut at the cap (ADR-0030 decisions 5, 6). */
+ *  for the deny that names it when its list is cut at the cap (stele:ADR-0030 decisions 5, 6). */
 function printGoverning(argv) {
   const path = argv[argv.indexOf('--governing') + 1];
   if (path === undefined || path.startsWith('--')) {
@@ -856,7 +856,7 @@ function printGoverning(argv) {
 }
 
 /** `--ungoverned`: the report behind `/audit`. Exits 0 whatever it finds, because an
- *  ungoverned decision is a gap to close by backfill, not a broken commit (ADR-0030). */
+ *  ungoverned decision is a gap to close by backfill, not a broken commit (stele:ADR-0030). */
 function printUngoverned() {
   const root = process.cwd();
   const ungoverned = ungovernedDecisions(root);
@@ -904,7 +904,7 @@ function main(argv) {
 }
 
 // realpath, not a string compare on argv[1]: invoked through a bin symlink the naive form
-// silently does nothing, which is how `npx stele` shipped as a no-op (ADR-0015).
+// silently does nothing, which is how `npx stele` shipped as a no-op (stele:ADR-0015).
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
 }

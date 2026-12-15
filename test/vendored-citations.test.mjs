@@ -16,7 +16,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ADAPTABLE_DOCS } from '../scripts/init-method.mjs';
+import { ADAPTABLE_DOCS, VENDORED } from '../scripts/init-method.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -25,7 +25,8 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const BARE_CITATION = /(^|[^:\w.-])(ADR[-\s]\d{1,4})/g;
 
 /** The text vendored verbatim into installed repos: slash commands (ADR-0007), the scaffold
- *  templates (ADR-0006), and the adaptable docs (ADR-0024).
+ *  templates (ADR-0006), the adaptable docs (ADR-0024), and the machinery the installer copies
+ *  byte for byte.
  *
  *  The directories are read from disk so a new file is covered on arrival rather than when
  *  someone remembers to extend a list. The docs cannot be — `docs/` also holds this repo's
@@ -50,6 +51,12 @@ function vendoredTextFiles() {
     // defect it describes sat in the hook's own header.
     ...readdirSync(join(ROOT, '.claude/hooks')).sort().map((name) => join('.claude/hooks', name)),
     ...ADAPTABLE_DOCS,
+    // The scripts the installer copies, from its own list for the reason the docs are. Their
+    // citations sit in comments and in the messages they print, and until 0.7.1 none was
+    // qualified: bida-ia's reviewers found `check-governs.mjs` telling an operator to read its
+    // ADR-0030, which there is bida-ia:ADR-0030, a slice about password-reset tokens. `.claude/hooks/` overlaps the
+    // directory read above, so the set is deduplicated rather than reporting a line twice.
+    ...VENDORED.map(([, src]) => src).filter((src) => !src.startsWith('.claude/hooks/')),
   ];
 }
 
@@ -77,4 +84,6 @@ test('the guard reads the files it claims to', () => {
   assert.ok(files.includes(relative(ROOT, join(ROOT, 'templates/CLAUDE.md'))));
   assert.ok(files.some((f) => f.startsWith('.claude/commands/')));
   assert.ok(files.includes(join('.claude/hooks', 'pre-commit')));
+  assert.ok(files.includes(join('scripts', 'check-governs.mjs')));
+  assert.equal(new Set(files).size, files.length, 'no file is read twice');
 });

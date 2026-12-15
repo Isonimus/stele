@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks that every glob an in-force decision governs still matches a file (ADR-0030).
+// Checks that every glob an in-force decision governs still matches a file (stele:ADR-0030).
 //
 //   node scripts/check-governs.mjs [tree-ish]      (default: the index, as `git write-tree`)
 //
@@ -7,11 +7,11 @@
 // tracked name in the tree. A dead glob is a delivery that stopped without a sound: the
 // decision is never handed to the edit it governs, and nothing says so. No dead glob has
 // happened yet; the check rests on that failure class, the same one that left R14/R15
-// reporting green for a release while opening no file (ADR-0021).
+// reporting green for a release while opening no file (stele:ADR-0021).
 //
 // A sibling of `check-immutable.mjs`, not a lint rule, because whether a glob matches is
 // decided by the names in a tree, and `lint(root)` sees one directory that the hook fills
-// with `READ_SCOPE` alone, where every source file is absent (ADR-0030 decision 4). Both
+// with `READ_SCOPE` alone, where every source file is absent (stele:ADR-0030 decision 4). Both
 // the records and the names are read from the tree, never from disk, so there is no
 // working-tree mode for a run to disagree with the hook through.
 
@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { inForceGovernance, parseFrontmatter } from './lint-docs.mjs';
 
 /** Only adr/ is read: a slice may not carry `governs` (R16), so the slices would be
- *  parsed to be thrown away. The generated index is not a record (ADR-0010). */
+ *  parsed to be thrown away. The generated index is not a record (stele:ADR-0010). */
 const RECORD_DIR = 'adr';
 const GENERATED = 'INDEX.md';
 
@@ -44,7 +44,7 @@ export function trackedNames(tree, cwd) {
  *
  * One `git cat-file --batch` for all of them rather than a `git show` each: a process per
  * record is about 2 ms, and on boxel's 320 that is most of a second added to every commit,
- * which is how a hook gets deleted (ADR-0018). The batch output is a header line, then
+ * which is how a hook gets deleted (stele:ADR-0018). The batch output is a header line, then
  * exactly <size> bytes, then a newline, so it is split by byte count, never by searching
  * for a delimiter that record text could contain.
  */
@@ -114,7 +114,7 @@ export function checkGoverns(tree, cwd = process.cwd()) {
 
 /** The default is the index, so the pre-commit framework can call this with no arguments:
  *  its `entry` is argv, never a shell. The hook still names the tree it wrote, and CI
- *  names `HEAD` (ADR-0018). */
+ *  names `HEAD` (stele:ADR-0018). */
 function main(argv) {
   const tree = argv[0] ?? git(process.cwd(), ['write-tree']).toString('utf8').trim();
   const problems = checkGoverns(tree);
@@ -123,7 +123,7 @@ function main(argv) {
     console.error(
       `\n${problems.length} governs glob(s) match nothing, so the decision is never delivered to\n`
       + 'the files it was meant for. Point the glob at where those files live now, or, if the\n'
-      + 'decision no longer applies, supersede it (ADR-0030).',
+      + 'decision no longer applies, supersede it (stele:ADR-0030).',
     );
     return 1;
   }
@@ -131,7 +131,7 @@ function main(argv) {
 }
 
 // realpath on both sides: through a symlink a raw argv compare is false and main() silently
-// never runs (ADR-0015).
+// never runs (stele:ADR-0015).
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
 }
