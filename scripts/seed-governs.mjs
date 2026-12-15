@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Proposes a decision's `governs:` list from the files changed alongside it (ADR-0030
+// Proposes a decision's `governs:` list from the files changed alongside it (stele:ADR-0030
 // decision 3).
 //
 //   node scripts/seed-governs.mjs --staged         (a new decision: what this commit stages)
@@ -9,8 +9,8 @@
 // changed file it left out and why. A proposal, never a verdict: the author widens it to
 // globs or trims it, and the seed's known blind spot is a consumer written after the deciding
 // commit in a file that commit never touched, which only a widened glob covers. A record
-// committed before any of its code is that blind spot whole: its seed is empty, as ADR-0027's
-// and ADR-0030's were at backfill, so their lists were written by hand.
+// committed before any of its code is that blind spot whole: its seed is empty, as stele:ADR-0027's
+// and stele:ADR-0030's were at backfill, so their lists were written by hand.
 
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { PATTERN_CHARS, trackedNames } from './check-governs.mjs';
 
 /** The method's own documents: the records, the generated index inside `adr/`, and the
- *  ledger (ADR-0010). A decision governing them would deliver itself to every record edit. */
+ *  ledger (stele:ADR-0010). A decision governing them would deliver itself to every record edit. */
 const METHOD_DOCUMENTS = [/^adr\//, /^slices\//, /^LEDGER\.md$/];
 
 /** `git --numstat` writes `-` for both counts when it treats a file as binary. */
@@ -108,7 +108,7 @@ function main(argv) {
 }
 
 // realpath on both sides: through a symlink a raw argv compare is false and main() silently
-// never runs (ADR-0015).
+// never runs (stele:ADR-0015).
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
 }
