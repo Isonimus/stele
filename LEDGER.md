@@ -279,6 +279,13 @@ Format: `- [type] description (ADR-NNNN)` — type is `bug` | `feature` | `defer
   Generated doc), so an assistant can grep what reusable logic exists before writing its own.
   Opt-in by wiring into `package.json`; design settled, build outstanding — needs the export
   scanner and its regression fixtures (ADR-0013).
+- [feature] A planner agent beside the reviewer: read-only, it takes an issue or a task, reads
+  `adr/INDEX.md`, the decisions whose `governs:` match the files it expects to touch, the
+  relevant slice and `LEDGER.md`, and returns a plan that cites each decision it obeys. It is
+  the navigator of symfony-base-project's `.opencode/prompts/` with the Symfony conventions
+  taken out, by the same rule as the reviewer: it carries no rules, only where they are.
+  Deferred until the reviewer has shipped and proven the shape; the driver and the
+  pair-programmer were rejected, not deferred (ADR-0037).
 - [deferred] Decide whether the adversarial pass earns a `## Adversarial review` required
   section on slices, a sibling of R12/R13 (R14 is now taken — ADR-0020). Deliberately not
   shipped with the ADR:
